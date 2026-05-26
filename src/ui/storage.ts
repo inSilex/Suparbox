@@ -1,25 +1,30 @@
 import type { ArboxTokens } from '../api/arbox'
+import { getAuthToken, saveAuthToken } from '../services/syncStorage'
 
 const KEY = 'suparbox.tokens.v1'
 
-export function loadTokens(): ArboxTokens | null {
+export async function loadTokens(): Promise<ArboxTokens | null> {
   try {
+    const dbToken = await getAuthToken()
+    if (dbToken?.accessToken && dbToken?.refreshToken) return dbToken
+
     const raw = localStorage.getItem(KEY)
     if (!raw) return null
     const v = JSON.parse(raw) as Partial<ArboxTokens>
     if (!v.accessToken || !v.refreshToken) return null
-    return { accessToken: v.accessToken, refreshToken: v.refreshToken }
+    await saveAuthToken(v as ArboxTokens)
+    localStorage.removeItem(KEY)
+    return v as ArboxTokens
   } catch {
     return null
   }
 }
 
-export function saveTokens(tokens: ArboxTokens | null) {
+export async function saveTokens(tokens: ArboxTokens | null) {
   try {
-    if (!tokens) localStorage.removeItem(KEY)
-    else localStorage.setItem(KEY, JSON.stringify(tokens))
+    await saveAuthToken(tokens)
   } catch {
-    // ignore storage failures (private mode, quotas, etc.)
+    // ignore storage failures
   }
 }
 
@@ -69,4 +74,3 @@ export function saveSeenMessages(ids: number[]) {
     // ignore
   }
 }
-

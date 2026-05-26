@@ -24,6 +24,8 @@ export function WeeklySchedulePage(props: {
   onDataReady?: () => void
   onAction?: (lesson: ArboxLesson) => void
   scheduleKey?: number
+  autoSignupSet?: Set<number>
+  onAutoSignupToggle?: (lesson: ArboxLesson) => void
 }) {
   const {
     client, boxesId, scheduleKey, onInviteFriend,
@@ -366,6 +368,8 @@ export function WeeklySchedulePage(props: {
                     hasFriends={!!(friends && friends.length > 0)}
                     friendIds={friendIds}
                     isRegistrationDisabled={!isRegistrationEnabled(l)}
+                    isInAutoSignup={props.autoSignupSet?.has(l.id)}
+                    onToggleAutoSignup={() => props.onAutoSignupToggle?.(l)}
                   />
                 ))}
                 {dayLessons.length > 20 ? <div className={`${componentStyles.muted} ${componentStyles.small}`}>Showing first 20</div > : null}
@@ -417,6 +421,16 @@ export function WeeklySchedulePage(props: {
                     </div >
                     {!past && (
                       <div className={weeklyScheduleStyles.selectedLessonActions}>
+                        <button
+                          className={`${componentStyles.btn} ${weeklyScheduleStyles.autoSignupBtnMobile} ${props.autoSignupSet?.has(l.id) ? weeklyScheduleStyles.autoSignupBtnActive : ''}`}
+                          title={props.autoSignupSet?.has(l.id) ? 'Remove from auto signup' : 'Add to auto signup'}
+                          onClick={(e) => { e.stopPropagation(); props.onAutoSignupToggle?.(l) }}
+                        >
+                          <svg width="16" height="16" viewBox="0 0 24 24" fill={props.autoSignupSet?.has(l.id) ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2">
+                            <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2z"/>
+                            <polyline points="9 12 11 14 15 10"/>
+                          </svg>
+                        </button>
                         <LessonActions
                           lesson={l}
                           booked={booked}
@@ -477,6 +491,8 @@ function LessonRow(props: {
   hasFriends: boolean
   friendIds: Set<number>
   isRegistrationDisabled?: boolean
+  isInAutoSignup?: boolean
+  onToggleAutoSignup?: () => void
 }) {
   const { isPast, onOpenInvite, busy, hasFriends, waitlistLabel, isRegistrationDisabled, friendIds } = props
   const booked = typeof props.lesson.user_booked === 'number' && props.lesson.user_booked > 0
@@ -506,6 +522,18 @@ function LessonRow(props: {
           <div className={weeklyScheduleStyles.lessonWaitlist}>{waitlistLabel}</div>
         )}
        </div >
+       {!isPast && props.onToggleAutoSignup && (
+         <button
+           className={`${componentStyles.btn} ${weeklyScheduleStyles.autoSignupBtn} ${props.isInAutoSignup ? weeklyScheduleStyles.autoSignupBtnActive : ''}`}
+           title={props.isInAutoSignup ? 'Remove from auto signup' : 'Add to auto signup'}
+           onClick={(e) => { e.stopPropagation(); props.onToggleAutoSignup?.() }}
+         >
+           <svg width="14" height="14" viewBox="0 0 24 24" fill={props.isInAutoSignup ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2">
+             <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2z"/>
+             <polyline points="9 12 11 14 15 10"/>
+           </svg>
+         </button>
+       )}
        {!isPast && (
          <div className={weeklyScheduleStyles.lessonActions}>
            <LessonActions

@@ -2,13 +2,14 @@ import tabBarStyles from '../styles/tabs.module.css'
 import type { ArboxLesson } from '../api/arbox'
 
 interface AppTabBarProps {
-  activeTab: 'schedule' | 'bookings'
-  setActiveTab: (tab: 'schedule' | 'bookings') => void
+  activeTab: 'schedule' | 'bookings' | 'auto-signup'
+  setActiveTab: (tab: 'schedule' | 'bookings' | 'auto-signup') => void
   userClassesLoaded: boolean
   boxesId: number | null
   fetchUserClasses: (id: number) => Promise<ArboxLesson[]>
   syncBusy?: boolean
   syncCompleteAt?: number | null
+  autoSignupCount?: number
 }
 
 export function AppTabBar({ 
@@ -18,7 +19,8 @@ export function AppTabBar({
   boxesId, 
   fetchUserClasses,
   syncBusy,
-  syncCompleteAt
+  syncCompleteAt,
+  autoSignupCount
 }: AppTabBarProps) {
   const showCheck = syncCompleteAt && (Date.now() - syncCompleteAt < 5000)
 
@@ -41,6 +43,14 @@ export function AppTabBar({
           }}
         >
           Bookings
+        </button>
+        <button
+          className={`${tabBarStyles.tabBtn} ${activeTab === 'auto-signup' ? tabBarStyles.tabBtnActive : ''}`}
+          onClick={() => setActiveTab('auto-signup')}
+        >
+          Auto Signup{autoSignupCount !== undefined && autoSignupCount > 0 ? (
+            <span style={{ marginLeft: 4, fontSize: 11, opacity: 0.7 }}>{autoSignupCount}</span>
+          ) : null}
         </button>
 
         <div className={tabBarStyles.syncActions}>

@@ -386,3 +386,43 @@
   gap: 4px;
   width: 100%;
 }
+
+/* Auto Signup Toggle Button */
+.autoSignupBtn,
+.autoSignupBtnMobile {
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 6px;
+  cursor: pointer;
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.15s ease;
+}
+
+.autoSignupBtn {
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+}
+
+.autoSignupBtnMobile {
+  width: 48px;
+  height: 48px;
+  margin-bottom: 4px;
+}
+
+.autoSignupBtn:hover,
+.autoSignupBtnMobile:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.autoSignupBtnActive,
+.autoSignupBtnActive:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}

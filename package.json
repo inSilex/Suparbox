@@ -9,8 +9,10 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@pushforge/builder": "^2.0.5",
     "react": "^19.1.1",
-    "react-dom": "^19.1.1"
+    "react-dom": "^19.1.1",
+    "react-onesignal": "^3.5.3"
   },
   "devDependencies": {
     "@types/react": "^19.1.12",
@@ -18,6 +20,8 @@
     "@vitejs/plugin-react": "^5.0.2",
     "dotenv": "^17.4.2",
     "typescript": "~5.9.3",
-    "vite": "^8.0.1"
+    "vite": "^8.0.1",
+    "vite-plugin-pwa": "^1.3.0",
+    "wrangler": "^4.94.0"
   }
 }

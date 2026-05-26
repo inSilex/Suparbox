@@ -1,7 +1,25 @@
 import { useEffect, useMemo, useState, useRef, useCallback } from 'react'
-import { createArboxClient, type ArboxApiError, type ArboxProfileResponse, type ArboxUserProfile, type ArboxMembership, type ArboxClubLocation, type ArboxClient } from '../api/arbox'
+import { createArboxClient, type ArboxApiError, type ArboxProfileResponse, type ArboxUserProfile, type ArboxMembership, type ArboxClubLocation, type ArboxClient, type ArboxTokens } from '../api/arbox'
 import type { ArboxBoxMessage, ArboxScheduleInvitation } from '../api/arbox'
-import { loadTokens, saveTokens } from '../ui/storage'
+
+let cachedTokens: ArboxTokens | null = null
+
+async function loadAndCacheTokens(): Promise<ArboxTokens | null> {
+  const { loadTokens } = await import('../ui/storage')
+  const tokens = await loadTokens()
+  if (tokens) cachedTokens = tokens
+  return tokens
+}
+
+function getTokens(): ArboxTokens | null {
+  return cachedTokens
+}
+
+async function saveAndCacheTokens(tokens: ArboxTokens | null) {
+  const { saveTokens } = await import('../ui/storage')
+  cachedTokens = tokens
+  await saveTokens(tokens)
+}
 
 function describeError(e: unknown) {
   const err = e as Partial<ArboxApiError> & { message?: string }
@@ -25,8 +43,8 @@ export interface ShellData {
 export function useAuth() {
   const client = useMemo<ArboxClient>(() => {
     return createArboxClient({
-      getTokens: loadTokens,
-      setTokens: saveTokens,
+      getTokens,
+      setTokens: saveAndCacheTokens,
       whiteLabel: 'Arbox',
       refererName: 'app',
       version: '15',
@@ -164,7 +182,7 @@ export function useAuth() {
       setLoadingProgress(25)
       setLoadingStepLabel('Connecting...')
 
-      const existing = loadTokens()
+      const existing = await loadAndCacheTokens()
       if (!existing) {
         if (!controller.signal.aborted) setBooting(false)
         return
@@ -184,7 +202,7 @@ export function useAuth() {
           setBooting(false)
         } catch {
           if (controller.signal.aborted) return
-          client.logout()
+          await client.logout()
           setStartupError(describeError(e))
           setBooting(false)
           setRetrying(false)

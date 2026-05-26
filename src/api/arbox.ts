@@ -265,7 +265,7 @@ export type ArboxClientConfig = {
     refererName?: string
     version?: string
     getTokens?: () => ArboxTokens | null
-    setTokens?: (tokens: ArboxTokens | null) => void
+    setTokens?: (tokens: ArboxTokens | null) => Promise<void>
 }
 
 export type ArboxApiError = {
@@ -365,7 +365,7 @@ export function createArboxClient(cfg: ArboxClientConfig = {}) {
             })
 
             if (res?.data?.token && res?.data?.refreshToken) {
-                setTokens({ accessToken: res.data.token, refreshToken: res.data.refreshToken })
+                await setTokens({ accessToken: res.data.token, refreshToken: res.data.refreshToken })
             }
             return res
         },
@@ -387,7 +387,7 @@ export function createArboxClient(cfg: ArboxClientConfig = {}) {
             })
 
             if (res?.data?.token && res?.data?.refreshToken) {
-                setTokens({ accessToken: res.data.token, refreshToken: res.data.refreshToken })
+                await setTokens({ accessToken: res.data.token, refreshToken: res.data.refreshToken })
             }
             return res
         },
@@ -441,8 +441,8 @@ export function createArboxClient(cfg: ArboxClientConfig = {}) {
             })
         },
 
-        logout() {
-            setTokens(null)
+        async logout() {
+            await setTokens(null)
         },
 
         async memberships(boxes_id: number) {

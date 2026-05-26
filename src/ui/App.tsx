@@ -1,5 +1,5 @@
 import layoutStyles from '../styles/layout.module.css'
-import { useState, useEffect, useRef, useCallback } from 'react'
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import { MenuBar } from './MenuBar'
 import { LoginPage } from './LoginPage'
 import { WeeklySchedulePage } from './WeeklySchedulePage'
@@ -17,6 +17,10 @@ import type { ArboxLesson } from '../api/arbox'
 import { useAppError, AppErrorDisplay } from './AppErrorDisplay'
 import { ErrorProvider } from './AppErrorDisplay'
 import { Footer } from './Footer'
+import { AutoSignupPage } from './AutoSignupPage'
+import { setupAlarm, deleteAlarm } from '../hooks/useAlarms'
+import { deleteAutoSignupLesson, getAlarmUuid, deleteAlarmUuid, saveAlarmUuid, saveAutoSignupLesson, type AutoSignupEntry, type AutoSignupAttempt } from '../services/syncStorage'
+import { AutoSignupResultModal } from './AutoSignupResultModal'
 
 function useInstallPrompt() {
   const [prompt, setPrompt] = useState<BeforeInstallPromptEvent | null>(null)
@@ -62,6 +66,7 @@ function useInstallPrompt() {
   return { prompt, dismissed, install, dismiss, showInstalledMessage, closeInstalledMessage }
 }
 
+
 export function App() {
   return (
     <ErrorProvider>
@@ -83,11 +88,135 @@ function AppInner() {
     boxesId, refreshShellData, onLogout,
   } = auth
 
-  const [activeTab, setActiveTab] = useState<'schedule' | 'bookings'>('schedule')
+  const [activeTab, setActiveTab] = useState<'schedule' | 'bookings' | 'auto-signup'>('schedule')
   const [scheduleLoading, setScheduleLoading] = useState(true)
   const [syncError, setSyncError] = useState<{ message: string; lesson: ArboxLesson | null }>({ message: '', lesson: null })
   const [syncCompleteAt, setSyncCompleteAt] = useState<number | null>(null)
   const [scheduleKey, setScheduleKey] = useState(0)
+  const [autoSignupLessons, setAutoSignupLessons] = useState<Map<number, AutoSignupEntry>>(new Map())
+  const [pendingAutoSignupAttempts, setPendingAutoSignupAttempts] = useState<AutoSignupAttempt[]>([])
+
+  useEffect(() => {
+    let cancelled = false
+    async function load() {
+      const { getAutoSignupLessons } = await import('../services/syncStorage')
+      const lessons = await getAutoSignupLessons()
+      if (!cancelled) {
+        setAutoSignupLessons(new Map(lessons.map(l => [l.lesson.id, l])))
+      }
+    }
+    load()
+    return () => { cancelled = true }
+  }, [])
+
+  useEffect(() => {
+    async function loadAttempts() {
+      const { getAutoSignupAttempts } = await import('../services/syncStorage')
+      const attempts = await getAutoSignupAttempts()
+      setPendingAutoSignupAttempts(attempts)
+    }
+    loadAttempts()
+
+    let lastAttemptCount = 0
+    const pollId = setInterval(async () => {
+      try {
+        const { getAutoSignupAttempts } = await import('../services/syncStorage')
+        const attempts = await getAutoSignupAttempts()
+
+        if (attempts.length > lastAttemptCount) {
+          const newAttempts = attempts.slice(lastAttemptCount)
+          setPendingAutoSignupAttempts(prev => [...prev, ...newAttempts])
+
+          for (const attempt of newAttempts) {
+            setAutoSignupLessons(prev => {
+              const next = new Map(prev)
+              if (attempt.success && next.has(attempt.lesson_id)) {
+                next.delete(attempt.lesson_id)
+              }
+              return next
+            })
+
+            setScheduleKey(prev => prev + 1)
+
+            if (attempt.success) {
+              deleteAlarmUuid(attempt.lesson_id)
+            }
+          }
+          lastAttemptCount = attempts.length
+        }
+      } catch {}
+    }, 3000)
+
+    return () => clearInterval(pollId)
+  }, [])
+
+  async function dismissAutoSignupResults() {
+    if (pendingAutoSignupAttempts.length === 0) return
+    
+    const idsToRemove = pendingAutoSignupAttempts.map(a => a.id)
+    
+    setPendingAutoSignupAttempts([])
+    
+    try {
+      const { getDb } = await import('../services/syncStorage')
+      const db = await getDb()
+      return new Promise<void>((resolve, reject) => {
+        const transaction = db.transaction('autoSignupAttempts', 'readwrite')
+        const store = transaction.objectStore('autoSignupAttempts')
+        for (const id of idsToRemove) {
+          store.delete(id)
+        }
+        transaction.oncomplete = () => resolve()
+        transaction.onerror = () => reject(transaction.error)
+      })
+    } catch {}
+  }
+
+  async function handleAutoSignupToggle(lesson: ArboxLesson) {
+    if (autoSignupLessons.has(lesson.id)) {
+      const alarmUuid = getAlarmUuid(lesson.id)
+      if (alarmUuid) {
+        deleteAlarm(alarmUuid).catch(() => {})
+        deleteAlarmUuid(lesson.id)
+      }
+      await deleteAutoSignupLesson(lesson.id)
+      setAutoSignupLessons(prev => {
+        const next = new Map(prev)
+        next.delete(lesson.id)
+        return next
+      })
+    } else {
+      if (typeof Notification !== 'undefined' && Notification.permission !== 'granted') {
+        const permission = await Notification.requestPermission()
+        if (permission !== 'granted') {
+          console.warn('[App] Push notification permission denied, cannot set up alarm')
+          return
+        }
+      }
+
+      const subscription = await (window as any).__swRegistration!.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: 'BEC7ri4HZc_f7V2QxyhFg67zTmaIjb8Ztj1SSo5O_56gVD9io1DYviVvnMUb_yPgri-LDPaLXG3W0EtxLcv3KcI' // From step 1
+      });
+      console.log("subscription: ", subscription)
+
+      if (profile?.id && selectedMembershipId) {
+        const result = await setupAlarm(lesson, selectedMembershipId, subscription as any).catch(() => ({ success: false } as const))
+        if (!result.success || !result.uuid) {
+          const entry: AutoSignupEntry = { lesson, membership_id: selectedMembershipId, alarm_time: '' }
+          setAutoSignupLessons(prev => new Map([...prev, [lesson.id, entry]]))
+          await saveAutoSignupLesson(entry)
+        } else {
+          saveAlarmUuid(lesson.id, result.uuid)
+          const entry: AutoSignupEntry = { lesson, membership_id: selectedMembershipId, alarm_time: result.alarm_time! }
+          setAutoSignupLessons(prev => new Map([...prev, [lesson.id, entry]]))
+          await saveAutoSignupLesson(entry)
+        }
+      }
+    }
+  }
+
+  const autoSignupIds = useMemo(() => new Set(autoSignupLessons.keys()), [autoSignupLessons])
 
   function dismissSyncError() {
     setSyncError({ message: '', lesson: null })
@@ -297,6 +426,7 @@ function AppInner() {
             fetchUserClasses={async (id) => bookings.fetchUserClasses(id)}
             syncBusy={sync.syncBusy}
             syncCompleteAt={syncCompleteAt}
+            autoSignupCount={autoSignupIds.size || undefined}
           />
 
           <AppErrorDisplay />
@@ -325,6 +455,8 @@ function AppInner() {
               onDataReady={onScheduleDataReady}
               onAction={handleActionOnLesson}
               scheduleKey={scheduleKey}
+              autoSignupSet={autoSignupIds}
+              onAutoSignupToggle={handleAutoSignupToggle}
             />
           </div>
 
@@ -377,6 +509,10 @@ function AppInner() {
             />
           </div>
 
+          <div className={activeTab === 'auto-signup' ? '' : layoutStyles.hiddenTab}>
+            <AutoSignupPage lessons={Array.from(autoSignupLessons.values()) as any} onRemoveAutoSignup={(id) => { const l = autoSignupLessons.get(id); if (l) handleAutoSignupToggle(l.lesson) }} />
+          </div>
+
           <Footer install={install} />
 
           {install.showInstalledMessage && (
@@ -384,6 +520,10 @@ function AppInner() {
               <span>Successfully installed!</span>
               <button onClick={install.closeInstalledMessage} style={{ background: 'none', border: 'none', color: '#888', cursor: 'pointer', fontSize: 16, padding: 0 }}>✕</button>
             </div>
+          )}
+
+          {pendingAutoSignupAttempts.length > 0 && (
+            <AutoSignupResultModal attempts={pendingAutoSignupAttempts} onClose={dismissAutoSignupResults} />
           )}
         </>
     </div>

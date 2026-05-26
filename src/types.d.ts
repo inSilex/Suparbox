@@ -5,3 +5,11 @@ interface BeforeInstallPromptEvent extends Event {
   readonly prompt: () => Promise<void>
   readonly userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>
 }
+
+interface ImportMetaEnv {
+  VITE_ALARM_WORKER_URL?: string
+}
+
+interface Window {
+  __swRegistration?: ServiceWorkerRegistration | null
+}
