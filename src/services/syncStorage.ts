@@ -4,13 +4,14 @@ const TOKEN_STORE = 'googleTokens'
 const AUTH_TOKEN_STORE = 'authTokens'
 const AUTO_SIGNUP_STORE = 'autoSignupLessons'
 const AUTO_SIGNUP_ATTEMPTS_STORE = 'autoSignupAttempts'
+const SYNC_CONFIG_STORE = 'syncConfig'
 
 import type { ArboxLesson, ArboxTokens } from '../api/arbox'
 
 export async function getDb() {
   console.log('[db] opening DB:', DB_NAME, 'v6')
   return new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open(DB_NAME, 7)
+    const request = indexedDB.open(DB_NAME, 8)
     request.onupgradeneeded = () => {
       console.log('[db] upgrade needed')
       const db = request.result
@@ -31,6 +32,10 @@ export async function getDb() {
       if (!db.objectStoreNames.contains(AUTO_SIGNUP_ATTEMPTS_STORE)) {
         console.log('[db] creating autoSignupAttempts store')
         db.createObjectStore(AUTO_SIGNUP_ATTEMPTS_STORE)
+      }
+      if (!db.objectStoreNames.contains(SYNC_CONFIG_STORE)) {
+        console.log('[db] creating syncConfig store')
+        db.createObjectStore(SYNC_CONFIG_STORE)
       }
     }
     request.onsuccess = () => {
@@ -136,6 +141,52 @@ export async function deleteGoogleToken(key: string): Promise<void> {
     request.onsuccess = () => resolve()
     request.onerror = () => reject(request.error)
   })
+}
+
+const TOKEN_EXPIRY_KEY = 'access_token_expiry'
+
+export async function saveGoogleTokenExpiry(timestamp: number): Promise<void> {
+  const db = await getDb()
+  return new Promise((resolve, reject) => {
+    console.log('[db] saveGoogleTokenExpiry:', timestamp)
+    const transaction = db.transaction(TOKEN_STORE, 'readwrite')
+    const store = transaction.objectStore(TOKEN_STORE)
+    const request = store.put(timestamp, TOKEN_EXPIRY_KEY)
+    request.onsuccess = () => resolve()
+    request.onerror = () => reject(request.error)
+  })
+}
+
+export async function getGoogleTokenExpiry(): Promise<number | undefined> {
+  const db = await getDb()
+  return new Promise((resolve, reject) => {
+    console.log('[db] getGoogleTokenExpiry')
+    const transaction = db.transaction(TOKEN_STORE, 'readonly')
+    const store = transaction.objectStore(TOKEN_STORE)
+    const request = store.get(TOKEN_EXPIRY_KEY)
+    request.onsuccess = () => resolve(request.result)
+    request.onerror = () => reject(request.error)
+  })
+}
+
+export async function deleteGoogleTokenExpiry(): Promise<void> {
+  const db = await getDb()
+  return new Promise((resolve, reject) => {
+    console.log('[db] deleteGoogleTokenExpiry')
+    const transaction = db.transaction(TOKEN_STORE, 'readwrite')
+    const store = transaction.objectStore(TOKEN_STORE)
+    const request = store.delete(TOKEN_EXPIRY_KEY)
+    request.onsuccess = () => resolve()
+    request.onerror = () => reject(request.error)
+  })
+}
+
+export function isGoogleTokenFresh(expiry?: number): boolean {
+  if (!expiry) return false
+  const now = Date.now()
+  const bufferMs = 5 * 60 * 1000
+  console.log('[db] google token expiry:', new Date(expiry).toISOString(), 'now:', new Date(now).toISOString())
+  return now < expiry - bufferMs
 }
 
 // Calendar ID storage (reuses TOKEN_STORE as a generic key-value store)
@@ -480,4 +531,30 @@ export async function cleanupExpiredAttempts(lessons: ArboxLesson[]): Promise<vo
     }
     request.onerror = () => reject(request.error)
   })
+}
+
+export async function getAutoSyncEnabled(): Promise<boolean> {
+  const db = await getDb()
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(SYNC_CONFIG_STORE, 'readonly')
+    const store = tx.objectStore(SYNC_CONFIG_STORE)
+    const req = store.get('auto_sync_enabled')
+    req.onsuccess = () => resolve(req.result === '1')
+    req.onerror = () => reject(req.error)
+  })
+}
+
+export async function saveAutoSyncEnabled(enabled: boolean): Promise<void> {
+  const db = await getDb()
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(SYNC_CONFIG_STORE, 'readwrite')
+    const store = tx.objectStore(SYNC_CONFIG_STORE)
+    const req = store.put(enabled ? '1' : '0', 'auto_sync_enabled')
+    req.onsuccess = () => resolve()
+    req.onerror = () => reject(req.error)
+  })
+}
+
+export async function deleteAutoSyncEnabled(): Promise<void> {
+  return saveAutoSyncEnabled(false)
 }

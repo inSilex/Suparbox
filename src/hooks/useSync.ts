@@ -1,8 +1,9 @@
 import { useState, useCallback, useEffect } from 'react'
 import type { ArboxLesson } from '../api/arbox'
-import {ARBOX_CALENDAR_NAME, GoogleCalendarClient, type GoogleCalendarEvent} from '../api/googleCalendar'
+import { ARBOX_CALENDAR_NAME, GoogleCalendarClient } from '../api/googleCalendar'
 import { reconcileCalendar } from '../services/calendarSyncService'
-import { getGoogleToken, saveGoogleToken, deleteGoogleToken, getCalendarId, saveCalendarId, deleteMapping, getMapping, saveMapping, markLessonUnsynced, unmarkLessonUnsynced } from '../services/syncStorage'
+import { getGoogleToken, saveGoogleToken, deleteGoogleToken, getCalendarId, saveCalendarId, getMapping, markLessonUnsynced, unmarkLessonUnsynced, getAutoSyncEnabled, saveAutoSyncEnabled, getGoogleTokenExpiry, saveGoogleTokenExpiry, isGoogleTokenFresh, deleteGoogleTokenExpiry } from '../services/syncStorage'
+import { createCalendarEvent, saveLessonMapping, deleteLessonMapping, deleteCalendarEventSilent } from '../services/calendarSyncUtils'
 
 const GOOGLE_AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth'
 const REDIRECT_PATH = ''
@@ -26,12 +27,11 @@ async function generateCodeChallenge(verifier: string): Promise<string> {
 export function useSync() {
   const [googleToken, setGoogleToken] = useState<string | null>(null)
   const [arboxCalendarId, setArboxCalendarId] = useState<string | null>(null)
-  const [syncOnLaunch, setSyncOnLaunch] = useState<boolean>(() => {
-    try { return localStorage.getItem('suparbox.syncOnLaunch') === '1' } catch { return false }
-  })
+  const [syncOnLaunch, setSyncOnLaunch] = useState<boolean>(false)
   const [syncBusy, setSyncBusy] = useState(false)
   const [syncStatus, setSyncStatus] = useState<'idle' | 'syncing' | 'error' | 'connected'>('idle')
   const [oauthError, setOauthError] = useState<string | null>(null)
+  const [tokenExpiry, setTokenExpiry] = useState<number | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -41,6 +41,36 @@ export function useSync() {
         if (token && !cancelled) setGoogleToken(token)
         const calId = await getCalendarId()
         if (calId && !cancelled) setArboxCalendarId(calId)
+
+        let enabled = false
+        try {
+          enabled = await getAutoSyncEnabled()
+        } catch {}
+
+        let expiry: number | undefined
+        try {
+          expiry = await getGoogleTokenExpiry()
+        } catch {}
+        if (expiry && !cancelled) setTokenExpiry(expiry)
+
+        console.log('[sync] loaded from IndexedDB: token:', !!token, 'calendarId:', calId, 'autoSyncOnLaunch:', enabled, 'tokenExpiry:', expiry)
+        if (!cancelled) setSyncOnLaunch(enabled)
+
+        // If no access_token but refresh_token exists, try to restore immediately
+        if (!token && !cancelled) {
+          const refreshToken = await getGoogleToken('refresh_token')
+          if (refreshToken) {
+            console.log('[sync] no access token on load, attempting refresh...')
+            try {
+              const newToken = await refreshGoogleToken()
+              saveGoogleToken('access_token', newToken)
+              setGoogleToken(newToken)
+              console.log('[sync] restored access token from refresh_token')
+            } catch (e: any) {
+              console.warn('[sync] failed to restore access token:', e?.message || String(e))
+            }
+          }
+        }
       } catch {}
     }
     load()
@@ -127,19 +157,60 @@ export function useSync() {
       throw new Error(err?.error_description || 'Token exchange failed')
     }
 
-    const data = await res.json() as { access_token: string; refresh_token?: string }
+    const data = await res.json() as { access_token: string; refresh_token?: string; expires_in?: number }
     
     if (data.refresh_token) {
       saveGoogleToken('refresh_token', data.refresh_token)
     }
+
+    const expiryTime = Date.now() + (data.expires_in ?? 3600) * 1000
+    await saveGoogleTokenExpiry(expiryTime)
     
+    return data.access_token
+  }
+
+  async function refreshGoogleToken(): Promise<string> {
+    const refreshToken = await getGoogleToken('refresh_token')
+    if (!refreshToken) throw new Error('No refresh token available')
+
+    const clientId = atob(__GOOGLE_CLIENT_ID__)
+    if (!clientId) throw new Error('VITE_GOOGLE_CLIENT_ID not set')
+
+    const clientSecret = atob(__GOOGLE_CLIENT_SECRET__)
+    if (!clientSecret) throw new Error('VITE_GOOGLE_CLIENT_SECRET not set')
+
+    const res = await fetch('https://oauth2.googleapis.com/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        grant_type: 'refresh_token',
+        refresh_token: refreshToken,
+        client_id: clientId,
+        client_secret: clientSecret,
+      }),
+    })
+
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}))
+      throw new Error(err?.error_description || 'Token refresh failed')
+    }
+
+    const data = await res.json() as { access_token: string; expires_in?: number; refresh_token?: string }
+
+    if (data.refresh_token) {
+      saveGoogleToken('refresh_token', data.refresh_token)
+    }
+
+    const expiryTime = Date.now() + (data.expires_in ?? 3600) * 1000
+    await saveGoogleTokenExpiry(expiryTime)
+
     return data.access_token
   }
 
   const toggleSyncOnLaunch = useCallback(() => {
     setSyncOnLaunch(prev => {
       const newValue = !prev
-      localStorage.setItem('suparbox.syncOnLaunch', newValue ? '1' : '0')
+      saveAutoSyncEnabled(newValue)
       return newValue
     })
   }, [])
@@ -149,6 +220,18 @@ export function useSync() {
     if (!clientId) throw new Error('VITE_GOOGLE_CLIENT_ID not set')
 
     try {
+      // Revoke existing access so Google issues fresh credentials with a new refresh_token
+      const existingToken = await getGoogleToken('access_token')
+      if (existingToken) {
+        try {
+          await fetch(`https://oauth2.googleapis.com/revoke?token=${encodeURIComponent(existingToken)}`, { method: 'POST' })
+        } catch {}
+        await deleteGoogleToken('access_token')
+        await deleteGoogleTokenExpiry()
+        setGoogleToken(null)
+        setTokenExpiry(null)
+      }
+
       const codeVerifier = generateCodeVerifier()
       sessionStorage.setItem('_google_code_verifier', codeVerifier)
 
@@ -164,6 +247,7 @@ export function useSync() {
         code_challenge: codeChallenge,
         code_challenge_method: 'S256',
         access_type: 'offline',
+        prompt: 'consent',
       })
 
       window.location.href = `${GOOGLE_AUTH_URL}?${params}`
@@ -182,103 +266,167 @@ export function useSync() {
 
   const syncNow = useCallback(async (lessons: ArboxLesson[], forceSyncIds?: Set<number>) => {
     console.log('[sync] syncNow called:', { hasToken: !!googleToken, hasCalendarId: !!arboxCalendarId, lessonCount: lessons.length })
-    if (!googleToken || !arboxCalendarId) throw new Error('Not connected')
+
+    let currentToken = googleToken
+
+    if (!currentToken) {
+      const refreshToken = await getGoogleToken('refresh_token')
+      if (refreshToken) {
+        console.log('[sync] no access token but refresh token exists, attempting refresh...')
+        try {
+          const newToken = await refreshGoogleToken()
+          saveGoogleToken('access_token', newToken)
+          setGoogleToken(newToken)
+          currentToken = newToken
+          console.log('[sync] token refreshed successfully')
+        } catch (e: any) {
+          console.error('[sync] token refresh failed:', e)
+          throw new Error('Google Calendar access expired. Please reconnect to sync your lessons.')
+        }
+      } else {
+        throw new Error('Not connected')
+      }
+    }
+
+    const fresh = isGoogleTokenFresh(tokenExpiry ?? undefined)
+    console.log('[sync] token freshness:', fresh, 'expiry:', tokenExpiry)
+
     try {
       setSyncStatus('syncing')
       setSyncBusy(true)
-      const googleClient = new GoogleCalendarClient(googleToken)
+
+      if (!fresh) {
+        try {
+          const newToken = await refreshGoogleToken()
+          saveGoogleToken('access_token', newToken)
+          currentToken = newToken
+          console.log('[sync] token refreshed successfully')
+        } catch (e: any) {
+          console.warn('[sync] token refresh failed, will try with existing token:', e?.message || String(e))
+        }
+      }
 
       let calendarId = arboxCalendarId
       if (!calendarId) {
-        console.log('[sync] creating calendar...')
+        const googleClient = new GoogleCalendarClient(currentToken)
         calendarId = await createCalendar(googleClient)
         console.log('[sync] created calendar:', calendarId)
       }
 
-      const syncedIds = await reconcileCalendar(lessons, googleClient, calendarId, forceSyncIds)
+      console.log('[sync] syncNow lessons:', lessons.map(l => ({ id: l.id, date: l.date, time: l.time, past: l.past })))
+      const syncedIds = await reconcileCalendar(lessons, currentToken, calendarId, forceSyncIds)
       setSyncStatus('connected')
       return syncedIds
     } catch (e: any) {
       console.error('[sync] syncNow error:', e)
+      const isAuthError = e?.response?.error?.code === 401 || e?.response?.error?.errors?.[0]?.reason === 'authError' || e?.code === 401 || e?.message?.includes('401')
+      if (isAuthError) {
+        console.log('[sync] auth error detected, attempting token refresh...')
+        try {
+          const newToken = await refreshGoogleToken()
+          saveGoogleToken('access_token', newToken)
+          setGoogleToken(newToken)
+          currentToken = newToken
+
+          let retryCalendarId = arboxCalendarId
+          if (!retryCalendarId) {
+            const googleClient = new GoogleCalendarClient(currentToken)
+            retryCalendarId = await createCalendar(googleClient)
+          }
+
+          const syncedIds = await reconcileCalendar(lessons, currentToken, retryCalendarId, forceSyncIds)
+          setSyncStatus('connected')
+          return syncedIds
+        } catch (refreshErr: any) {
+          console.error('[sync] token refresh also failed:', refreshErr)
+          await deleteGoogleToken('access_token')
+          await deleteGoogleTokenExpiry()
+          setGoogleToken(null)
+          setTokenExpiry(null)
+          setSyncStatus('error')
+          throw new Error('Google Calendar access expired. Please reconnect to sync your lessons.')
+        }
+      }
       setSyncStatus('error')
       throw e
     } finally {
       setSyncBusy(false)
     }
-  }, [googleToken, arboxCalendarId, createCalendar])
+  }, [googleToken, arboxCalendarId, createCalendar, tokenExpiry])
 
   const disconnectGoogle = useCallback(async () => {
     await deleteGoogleToken('access_token')
     await deleteGoogleToken('refresh_token')
+    await deleteGoogleTokenExpiry()
     setGoogleToken(null)
     setArboxCalendarId(null)
+    setTokenExpiry(null)
     setSyncStatus('idle')
   }, [])
 
   const unsyncLesson = useCallback(async (lessonId: number) => {
     if (!googleToken || !arboxCalendarId) throw new Error('Not connected')
     const eventId = await getMapping(lessonId)
-    if (eventId) {
-      const googleClient = new GoogleCalendarClient(googleToken)
-      try {
-        await googleClient.deleteEvent(eventId, arboxCalendarId)
-      } catch (e: any) {
-        const isDeleted = e?.response?.error?.errors?.[0]?.reason === 'notFound' ||
-          e?.code === 404 ||
-          (typeof e?.message === 'string' && /resource.*deleted/i.test(e.message))
-        if (isDeleted) return
-        console.warn('[sync] Failed to delete Google event:', e)
-        throw e
+    try {
+      if (eventId) {
+        await deleteCalendarEventSilent(googleToken, arboxCalendarId, eventId)
       }
+    } catch (e: any) {
+      console.warn('[sync] Failed to delete Google event:', e)
     }
-    await deleteMapping(lessonId)
+    await deleteLessonMapping(lessonId)
     await markLessonUnsynced(lessonId)
   }, [googleToken, arboxCalendarId])
 
   const syncLesson = useCallback(async (lesson: ArboxLesson): Promise<Set<number>> => {
     if (!googleToken) throw new Error('Not connected to Google Calendar')
-    setSyncStatus('syncing')
-    setSyncBusy(true)
-
-    let calendarId = arboxCalendarId
-    if (!calendarId) {
-      const googleClient = new GoogleCalendarClient(googleToken)
-      calendarId = await createCalendar(googleClient)
-    }
 
     try {
-      const googleClient = new GoogleCalendarClient(googleToken)
       await unmarkLessonUnsynced(lesson.id)
 
-      const eventData: GoogleCalendarEvent = {
-        summary: `Arbox: ${lesson.box_categories?.name || 'Session'}`,
-        description: `Coach: ${lesson.coach?.full_name || 'TBD'}\nLocation: ${lesson.locations_box?.location || 'TBD'}`,
-        start: { dateTime: new Date(`${lesson.date} ${lesson.time}`).toISOString() },
-        end: { dateTime: new Date(`${lesson.date} ${lesson.end_time}`).toISOString() },
-        extendedProperties: { private: { arbox_lesson_id: String(lesson.id) } },
+      let calendarId = arboxCalendarId
+      if (!calendarId) {
+        const googleClient = new GoogleCalendarClient(googleToken)
+        calendarId = await createCalendar(googleClient)
       }
 
       try {
-        const newEvent = await googleClient.insertEvent(eventData, calendarId)
-        if (newEvent.id) {
-          await saveMapping(lesson.id, newEvent.id)
-          setSyncStatus('connected')
-          return new Set([lesson.id])
-        }
+        const eventId = await createCalendarEvent(googleToken, calendarId, lesson as any)
+        await saveLessonMapping(lesson.id, eventId)
+        setSyncStatus('connected')
+        return new Set([lesson.id])
       } catch (e: any) {
+        const isAuthError = e?.response?.error?.code === 401 || e?.response?.error?.errors?.[0]?.reason === 'authError' || e?.code === 401 || e?.message?.includes('401')
+        if (isAuthError) {
+          try {
+            const newToken = await refreshGoogleToken()
+            saveGoogleToken('access_token', newToken)
+            const retryEvent = await createCalendarEvent(newToken, calendarId, lesson as any)
+            await saveLessonMapping(lesson.id, retryEvent)
+            setSyncStatus('connected')
+            return new Set([lesson.id])
+          } catch (refreshErr: any) {
+            console.warn('[sync] refresh failed for syncLesson:', refreshErr?.message || String(refreshErr))
+            await deleteGoogleToken('access_token')
+            await deleteGoogleTokenExpiry()
+            setGoogleToken(null)
+            setTokenExpiry(null)
+            setSyncStatus('error')
+            throw new Error('Google Calendar access expired. Please reconnect to sync your lessons.')
+          }
+        }
+
         const isNotFound = e?.response?.error?.errors?.[0]?.reason === 'notFound' || e?.code === 404
         if (isNotFound) {
           await deleteGoogleToken('arbox_calendar_id')
           setArboxCalendarId(null)
           const freshClient = new GoogleCalendarClient(googleToken)
           calendarId = await createCalendar(freshClient)
-          const retryEvent = await freshClient.insertEvent(eventData, calendarId)
-          if (retryEvent.id) {
-            await saveMapping(lesson.id, retryEvent.id)
-            setArboxCalendarId(calendarId)
-            setSyncStatus('connected')
-            return new Set([lesson.id])
-          }
+          const retryEvent = await createCalendarEvent(googleToken, calendarId, lesson as any)
+          await saveLessonMapping(lesson.id, retryEvent)
+          setArboxCalendarId(calendarId)
+          setSyncStatus('connected')
+          return new Set([lesson.id])
         }
         setSyncStatus('error')
         throw e
@@ -293,6 +441,7 @@ export function useSync() {
     googleToken,
     arboxCalendarId,
     syncOnLaunch,
+    tokenExpiry,
     toggleSyncOnLaunch,
     syncBusy,
     syncStatus,
@@ -300,6 +449,7 @@ export function useSync() {
     connectGoogle,
     createCalendar,
     syncNow,
+    refreshGoogleToken,
     disconnectGoogle,
     unsyncLesson,
     syncLesson,

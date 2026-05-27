@@ -1,6 +1,6 @@
 import { useState, useCallback, useEffect } from 'react'
 import type { ArboxLesson, ArboxClient } from '../api/arbox'
-import { getAllMappings } from '../services/syncStorage'
+import { getAllMappings, deleteMapping, unmarkLessonUnsynced } from '../services/syncStorage'
 
 const SYNCED_KEY = '_synced_lesson_ids'
 
@@ -90,6 +90,19 @@ export function useBookings(client: ArboxClient) {
   const unsubscribeFromLesson = useCallback(async (scheduleUserId: number, scheduleId: number): Promise<void> => {
     try {
       await client.unsubscribeFromLesson({ schedule_user_id: scheduleUserId, schedule_id: scheduleId })
+
+      // Clean up sync state when leaving a lesson
+      try {
+        await deleteMapping(scheduleId)
+        await unmarkLessonUnsynced(scheduleId)
+      } catch {}
+
+      // Remove from synced set if present
+      setSyncedLessonIds(prev => {
+        const next = new Set(prev)
+        next.delete(scheduleId)
+        return next
+      })
     } finally {}
   }, [client])
 

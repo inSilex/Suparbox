@@ -109,45 +109,27 @@ function AppInner() {
     return () => { cancelled = true }
   }, [])
 
+  // Listen for service worker push via BroadcastChannel (auto-signup results)
   useEffect(() => {
-    async function loadAttempts() {
-      const { getAutoSignupAttempts } = await import('../services/syncStorage')
-      const attempts = await getAutoSignupAttempts()
-      setPendingAutoSignupAttempts(attempts)
-    }
-    loadAttempts()
-
-    let lastAttemptCount = 0
-    const pollId = setInterval(async () => {
-      try {
-        const { getAutoSignupAttempts } = await import('../services/syncStorage')
-        const attempts = await getAutoSignupAttempts()
-
-        if (attempts.length > lastAttemptCount) {
-          const newAttempts = attempts.slice(lastAttemptCount)
-          setPendingAutoSignupAttempts(prev => [...prev, ...newAttempts])
-
-          for (const attempt of newAttempts) {
-            setAutoSignupLessons(prev => {
-              const next = new Map(prev)
-              if (attempt.success && next.has(attempt.lesson_id)) {
-                next.delete(attempt.lesson_id)
-              }
-              return next
-            })
-
-            setScheduleKey(prev => prev + 1)
-
-            if (attempt.success) {
-              deleteAlarmUuid(attempt.lesson_id)
-            }
+    const channel = new BroadcastChannel('arbox-sync')
+    const handler = (e: MessageEvent) => {
+      const data = e.data as { type?: string; lesson_id?: number } | undefined
+      if (data?.type === 'auto-signup-result' && data.lesson_id) {
+        setAutoSignupLessons(prev => {
+          const next = new Map(prev)
+          if (prev.has(data.lesson_id!)) {
+            next.delete(data.lesson_id!)
           }
-          lastAttemptCount = attempts.length
+          return next
+        })
+        setScheduleKey(prev => prev + 1)
+        if (boxesIdRef.current) {
+          fetchUserClassesRef.current(boxesIdRef.current).catch(() => {})
         }
-      } catch {}
-    }, 3000)
-
-    return () => clearInterval(pollId)
+      }
+    }
+    channel.addEventListener('message', handler)
+    return () => { channel.removeEventListener('message', handler); channel.close() }
   }, [])
 
   async function dismissAutoSignupResults() {
@@ -228,6 +210,12 @@ function AppInner() {
   const sync = useSync()
   const invitations = useInvitations(client, selectedMembershipId)
 
+  // Refs to avoid stale closures
+  const boxesIdRef = useRef(boxesId)
+  useEffect(() => { boxesIdRef.current = boxesId }, [boxesId])
+  const fetchUserClassesRef = useRef(bookings.fetchUserClasses)
+  useEffect(() => { fetchUserClassesRef.current = bookings.fetchUserClasses }, [])
+
   // Surface OAuth errors from the sync hook into the modal (only once)
   const oauthShownRef = useRef(false)
   
@@ -255,9 +243,13 @@ function AppInner() {
     if (!sync.syncOnLaunch || !sync.googleToken || !sync.arboxCalendarId) return
     if (!bookings.userClassesLoaded || !bookings.userClasses.length) return
 
+    console.log('[auto-sync] running, lessons:', bookings.userClasses.length, 'onLaunch:', sync.syncOnLaunch, 'token:', !!sync.googleToken, 'calId:', sync.arboxCalendarId)
+
     const timer = setTimeout(async () => {
       try {
+        console.log('[auto-sync] about to sync, lessons:', bookings.userClasses.map(l => ({ id: l.id, date: l.date, time: l.time, past: l.past })))
         const synced = await sync.syncNow(bookings.userClasses)
+        console.log('[auto-sync] synced:', [...synced])
         if (synced?.size) {
           bookings.setSyncedLessonIds(prev => new Set([...prev, ...synced]))
         }
@@ -286,7 +278,7 @@ function AppInner() {
       }
     }, 500)
     return () => clearTimeout(timer)
-  }, [bookings.userClassesLoaded, bookings.userClasses.length])
+  }, [sync.syncOnLaunch, sync.googleToken, sync.arboxCalendarId, bookings.userClassesLoaded, bookings.userClasses.length])
 
   // Clear sync complete indicator after 5 seconds
   useEffect(() => {
