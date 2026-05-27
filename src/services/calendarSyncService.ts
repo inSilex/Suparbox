@@ -81,6 +81,8 @@ export async function reconcileCalendar(
     for (const [arboxIdStr, eventId] of Object.entries(currentMappings)) {
       const aid = Number(arboxIdStr)
       
+      if (!eventId || typeof eventId !== 'string') continue
+      
       if (pastIds.has(aid)) {
         console.log('[sync] deleting past lesson event', aid, eventId)
         try {

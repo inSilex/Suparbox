@@ -2,25 +2,6 @@ import { useEffect, useMemo, useState, useRef, useCallback } from 'react'
 import { createArboxClient, type ArboxApiError, type ArboxProfileResponse, type ArboxUserProfile, type ArboxMembership, type ArboxClubLocation, type ArboxClient, type ArboxTokens } from '../api/arbox'
 import type { ArboxBoxMessage, ArboxScheduleInvitation } from '../api/arbox'
 
-let cachedTokens: ArboxTokens | null = null
-
-async function loadAndCacheTokens(): Promise<ArboxTokens | null> {
-  const { loadTokens } = await import('../ui/storage')
-  const tokens = await loadTokens()
-  if (tokens) cachedTokens = tokens
-  return tokens
-}
-
-function getTokens(): ArboxTokens | null {
-  return cachedTokens
-}
-
-async function saveAndCacheTokens(tokens: ArboxTokens | null) {
-  const { saveTokens } = await import('../ui/storage')
-  cachedTokens = tokens
-  await saveTokens(tokens)
-}
-
 function describeError(e: unknown) {
   const err = e as Partial<ArboxApiError> & { message?: string }
   if (typeof err?.status === 'number' && typeof err?.url === 'string') {
@@ -41,10 +22,18 @@ export interface ShellData {
 }
 
 export function useAuth() {
+  const [tokens, setTokens] = useState<ArboxTokens | null>(null)
+  const tokensRef = useRef(tokens)
+  tokensRef.current = tokens
+
   const client = useMemo<ArboxClient>(() => {
     return createArboxClient({
-      getTokens,
-      setTokens: saveAndCacheTokens,
+      getTokens: () => tokensRef.current,
+      setTokens: async (t) => {
+        setTokens(t)
+        const { saveTokens } = await import('../ui/storage')
+        await saveTokens(t)
+      },
       whiteLabel: 'Arbox',
       refererName: 'app',
       version: '15',
@@ -182,7 +171,13 @@ export function useAuth() {
       setLoadingProgress(25)
       setLoadingStepLabel('Connecting...')
 
-      const existing = await loadAndCacheTokens()
+      const { loadTokens: loadTokensFn } = await import('../ui/storage')
+      const existing = await loadTokensFn()
+      if (existing) {
+        setTokens(existing)
+        tokensRef.current = existing
+      }
+      
       if (!existing) {
         if (!controller.signal.aborted) setBooting(false)
         return
@@ -212,7 +207,7 @@ export function useAuth() {
 
     boot()
     return () => { bootAbortRef.current?.abort() }
-  }, [client])
+  }, [])
 
   const handleLogout = useCallback(() => {
     client.logout()

@@ -68,8 +68,8 @@ export function AutoSignupResultModal({ attempts, onClose }: AutoSignupResultMod
                 ) : (
                   <>
                     <div style={{ color: '#ef4444', fontWeight: 600, marginBottom: 4 }}>✕ Failed to sign up</div>
-                    {attempt.lesson_title && (
-                      <div className={modalStyles.errorModalRawError} style={{ marginTop: 8 }}>{attempt.lesson_title}</div>
+                    {attempt.error && (
+                      <div style={{ fontSize: 13, color: '#ef4444', marginTop: 4 }}>{attempt.error}</div>
                     )}
                   </>
                 )}

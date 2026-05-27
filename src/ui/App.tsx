@@ -19,7 +19,7 @@ import { ErrorProvider } from './AppErrorDisplay'
 import { Footer } from './Footer'
 import { AutoSignupPage } from './AutoSignupPage'
 import { setupAlarm, deleteAlarm } from '../hooks/useAlarms'
-import { deleteAutoSignupLesson, getAlarmUuid, deleteAlarmUuid, saveAlarmUuid, saveAutoSignupLesson, type AutoSignupEntry, type AutoSignupAttempt } from '../services/syncStorage'
+import { deleteAutoSignupLesson, getAlarmUuid, deleteAlarmUuid, saveAlarmUuid, saveAutoSignupLesson, getAutoSignupAttempts, type AutoSignupEntry, type AutoSignupAttempt } from '../services/syncStorage'
 import { AutoSignupResultModal } from './AutoSignupResultModal'
 
 function useInstallPrompt() {
@@ -109,10 +109,22 @@ function AppInner() {
     return () => { cancelled = true }
   }, [])
 
+  useEffect(() => {
+    let cancelled = false
+    async function load() {
+      const attempts = await getAutoSignupAttempts()
+      if (!cancelled) {
+        setPendingAutoSignupAttempts(attempts)
+      }
+    }
+    load()
+    return () => { cancelled = true }
+  }, [])
+
   // Listen for service worker push via BroadcastChannel (auto-signup results)
   useEffect(() => {
     const channel = new BroadcastChannel('arbox-sync')
-    const handler = (e: MessageEvent) => {
+    const handler = async (e: MessageEvent) => {
       const data = e.data as { type?: string; lesson_id?: number } | undefined
       if (data?.type === 'auto-signup-result' && data.lesson_id) {
         setAutoSignupLessons(prev => {
@@ -126,6 +138,8 @@ function AppInner() {
         if (boxesIdRef.current) {
           fetchUserClassesRef.current(boxesIdRef.current).catch(() => {})
         }
+        const attempts = await getAutoSignupAttempts()
+        setPendingAutoSignupAttempts(attempts)
       }
     }
     channel.addEventListener('message', handler)
@@ -151,7 +165,9 @@ function AppInner() {
         transaction.oncomplete = () => resolve()
         transaction.onerror = () => reject(transaction.error)
       })
-    } catch {}
+    } catch (e) {
+      console.warn('[App] Failed to dismiss auto-signup results:', e)
+    }
   }
 
   async function handleAutoSignupToggle(lesson: ArboxLesson) {
@@ -178,7 +194,7 @@ function AppInner() {
 
       const subscription = await (window as any).__swRegistration!.pushManager.subscribe({
         userVisibleOnly: true,
-        applicationServerKey: 'BEC7ri4HZc_f7V2QxyhFg67zTmaIjb8Ztj1SSo5O_56gVD9io1DYviVvnMUb_yPgri-LDPaLXG3W0EtxLcv3KcI' // From step 1
+        applicationServerKey: import.meta.env.VITE_VAPID_PUBLIC_KEY || null
       });
       console.log("subscription: ", subscription)
 

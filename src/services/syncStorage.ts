@@ -181,14 +181,6 @@ export async function deleteGoogleTokenExpiry(): Promise<void> {
   })
 }
 
-export function isGoogleTokenFresh(expiry?: number): boolean {
-  if (!expiry) return false
-  const now = Date.now()
-  const bufferMs = 5 * 60 * 1000
-  console.log('[db] google token expiry:', new Date(expiry).toISOString(), 'now:', new Date(now).toISOString())
-  return now < expiry - bufferMs
-}
-
 // Calendar ID storage (reuses TOKEN_STORE as a generic key-value store)
 const CALENDAR_ID_KEY = 'arbox_calendar_id'
 
@@ -435,11 +427,11 @@ export async function hasAutoSignupLesson(lessonId: number): Promise<boolean> {
 const ALARM_UUID_PREFIX = 'alarm_uuid_'
 
 export function saveAlarmUuid(lessonId: number, uuid: string): void {
-  try { localStorage.setItem(ALARM_UUID_PREFIX + lessonId, uuid) } catch {}
+  try { localStorage.setItem(ALARM_UUID_PREFIX + lessonId, uuid) } catch (e) { console.warn('[syncStorage] Failed to save alarm UUID:', e) }
 }
 
 export function deleteAlarmUuid(lessonId: number): void {
-  try { localStorage.removeItem(ALARM_UUID_PREFIX + lessonId) } catch {}
+  try { localStorage.removeItem(ALARM_UUID_PREFIX + lessonId) } catch (e) { console.warn('[syncStorage] Failed to delete alarm UUID:', e) }
 }
 
 export function getAlarmUuid(lessonId: number): string | null {
@@ -454,6 +446,7 @@ export type AutoSignupAttempt = {
   coach_name?: string | null
   membership_id: number | null
   success: boolean
+  error?: string
   created_at: string
   lesson_date?: string
   lesson_time?: string

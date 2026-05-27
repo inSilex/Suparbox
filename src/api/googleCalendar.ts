@@ -66,30 +66,6 @@ export class GoogleCalendarClient {
 
   // -- Event CRUD --
 
-  async getEvent(eventId: string, calendarId: string): Promise<GoogleCalendarEvent> {
-    return this.request<GoogleCalendarEvent>(`/calendars/${encodeURIComponent(calendarId)}/events/${eventId}`)
-  }
-
-  async listEvents(calendarId: string): Promise<{ items: GoogleCalendarEvent[] }> {
-    return this.request<{ items: GoogleCalendarEvent[] }>(`/calendars/${encodeURIComponent(calendarId)}/events`)
-  }
-
-  async insertEvent(event: GoogleCalendarEvent, calendarId: string): Promise<GoogleCalendarEvent> {
-    return this.request<GoogleCalendarEvent>(`/calendars/${encodeURIComponent(calendarId)}/events`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(event),
-    })
-  }
-
-  async patchEvent(eventId: string, event: Partial<GoogleCalendarEvent>, calendarId: string): Promise<GoogleCalendarEvent> {
-    return this.request<GoogleCalendarEvent>(`/calendars/${encodeURIComponent(calendarId)}/events/${eventId}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(event),
-    })
-  }
-
   async deleteEvent(eventId: string, calendarId: string): Promise<void> {
     await this.request<void>(`/calendars/${encodeURIComponent(calendarId)}/events/${eventId}`, {
       method: 'DELETE',

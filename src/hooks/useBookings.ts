@@ -16,7 +16,9 @@ function parseSyncedIds(value: string | null): Set<number> {
 function saveSyncedIds(ids: Set<number>): void {
   try {
     localStorage.setItem(SYNCED_KEY, JSON.stringify([...ids]))
-  } catch {}
+  } catch (e) {
+    console.warn('[useBookings] Failed to save synced IDs:', e)
+  }
 }
 
 export function useBookings(client: ArboxClient) {
@@ -43,7 +45,9 @@ export function useBookings(client: ArboxClient) {
             return next
           })
         }
-      } catch {}
+      } catch (e) {
+        console.warn('[useBookings] Failed to load sync mappings:', e)
+      }
     }
     loadMappings()
     return () => { cancelled = true }
@@ -95,7 +99,9 @@ export function useBookings(client: ArboxClient) {
       try {
         await deleteMapping(scheduleId)
         await unmarkLessonUnsynced(scheduleId)
-      } catch {}
+      } catch (e) {
+        console.warn('[useBookings] Failed to clean up sync state:', e)
+      }
 
       // Remove from synced set if present
       setSyncedLessonIds(prev => {
@@ -103,7 +109,9 @@ export function useBookings(client: ArboxClient) {
         next.delete(scheduleId)
         return next
       })
-    } finally {}
+    } catch (e) {
+      console.warn('[useBookings] Failed to unsubscribe from lesson:', e)
+    }
   }, [client])
 
   return {

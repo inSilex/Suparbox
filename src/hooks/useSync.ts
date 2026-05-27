@@ -2,27 +2,12 @@ import { useState, useCallback, useEffect } from 'react'
 import type { ArboxLesson } from '../api/arbox'
 import { ARBOX_CALENDAR_NAME, GoogleCalendarClient } from '../api/googleCalendar'
 import { reconcileCalendar } from '../services/calendarSyncService'
-import { getGoogleToken, saveGoogleToken, deleteGoogleToken, getCalendarId, saveCalendarId, getMapping, markLessonUnsynced, unmarkLessonUnsynced, getAutoSyncEnabled, saveAutoSyncEnabled, getGoogleTokenExpiry, saveGoogleTokenExpiry, isGoogleTokenFresh, deleteGoogleTokenExpiry } from '../services/syncStorage'
+import { getGoogleToken, saveGoogleToken, deleteGoogleToken, getCalendarId, saveCalendarId, getMapping, markLessonUnsynced, unmarkLessonUnsynced, getAutoSyncEnabled, saveAutoSyncEnabled, getGoogleTokenExpiry, saveGoogleTokenExpiry, deleteGoogleTokenExpiry } from '../services/syncStorage'
 import { createCalendarEvent, saveLessonMapping, deleteLessonMapping, deleteCalendarEventSilent } from '../services/calendarSyncUtils'
+import { generateCodeVerifier as genCodeVerifier, generateCodeChallenge as genCodeChallenge, exchangeCodeForToken as exchCodeForToken, refreshAccessToken as doRefreshToken, isTokenFresh, buildAuthUrl } from '../lib/googleAuth'
 
-const GOOGLE_AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth'
-const REDIRECT_PATH = ''
-
-function generateCodeVerifier(): string {
-  const array = new Uint32Array(56 / 2)
-  window.crypto.getRandomValues(array)
-  return Array.from(array, dec => ('0' + dec.toString(16)).slice(-2)).join('')
-}
-
-async function generateCodeChallenge(verifier: string): Promise<string> {
-  const encoder = new TextEncoder()
-  const data = encoder.encode(verifier)
-  const digest = await window.crypto.subtle.digest('SHA-256', data)
-  return btoa(String.fromCharCode.apply(null, Array.from(new Uint8Array(digest))))
-    .replace(/\+/g, '-')
-    .replace(/\//g, '_')
-    .replace(/=+$/, '')
-}
+function generateCodeVerifier(): string { return genCodeVerifier() }
+function generateCodeChallenge(verifier: string): Promise<string> { return genCodeChallenge(verifier) }
 
 export function useSync() {
   const [googleToken, setGoogleToken] = useState<string | null>(null)
@@ -45,16 +30,36 @@ export function useSync() {
         let enabled = false
         try {
           enabled = await getAutoSyncEnabled()
-        } catch {}
+        } catch (e) {
+          console.warn('[sync] Failed to load auto-sync setting:', e)
+        }
 
         let expiry: number | undefined
         try {
           expiry = await getGoogleTokenExpiry()
-        } catch {}
+        } catch (e) {
+          console.warn('[sync] Failed to load token expiry:', e)
+        }
         if (expiry && !cancelled) setTokenExpiry(expiry)
 
         console.log('[sync] loaded from IndexedDB: token:', !!token, 'calendarId:', calId, 'autoSyncOnLaunch:', enabled, 'tokenExpiry:', expiry)
         if (!cancelled) setSyncOnLaunch(enabled)
+
+        // If access token exists but is not fresh, try to refresh it
+        if (token && !isTokenFresh(expiry) && !cancelled) {
+          const refreshToken = await getGoogleToken('refresh_token')
+          if (refreshToken) {
+            console.log('[sync] access token found but not fresh, attempting refresh...')
+            try {
+              const newToken = await refreshGoogleToken()
+              saveGoogleToken('access_token', newToken)
+              setGoogleToken(newToken)
+              console.log('[sync] refreshed existing access token on load')
+            } catch (e: any) {
+              console.warn('[sync] failed to refresh access token on load:', e?.message || String(e))
+            }
+          }
+        }
 
         // If no access_token but refresh_token exists, try to restore immediately
         if (!token && !cancelled) {
@@ -71,7 +76,9 @@ export function useSync() {
             }
           }
         }
-      } catch {}
+      } catch (e) {
+        console.warn('[sync] Failed to load sync state:', e)
+      }
     }
     load()
     return () => { cancelled = true }
@@ -137,36 +144,14 @@ export function useSync() {
     const clientSecret = atob(__GOOGLE_CLIENT_SECRET__)
     if (!clientSecret) throw new Error('VITE_GOOGLE_CLIENT_SECRET not set')
 
-    const redirectUri = window.location.origin + REDIRECT_PATH
+    const tokens = await exchCodeForToken(code, verifier, clientId, clientSecret)
     
-    const res = await fetch('https://oauth2.googleapis.com/token', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        grant_type: 'authorization_code',
-        code,
-        redirect_uri: redirectUri,
-        client_id: clientId,
-        client_secret: clientSecret,
-        code_verifier: verifier,
-      }),
-    })
-
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}))
-      throw new Error(err?.error_description || 'Token exchange failed')
+    if (tokens.refreshToken) {
+      saveGoogleToken('refresh_token', tokens.refreshToken)
     }
-
-    const data = await res.json() as { access_token: string; refresh_token?: string; expires_in?: number }
+    await saveGoogleTokenExpiry(tokens.expiry!)
     
-    if (data.refresh_token) {
-      saveGoogleToken('refresh_token', data.refresh_token)
-    }
-
-    const expiryTime = Date.now() + (data.expires_in ?? 3600) * 1000
-    await saveGoogleTokenExpiry(expiryTime)
-    
-    return data.access_token
+    return tokens.accessToken
   }
 
   async function refreshGoogleToken(): Promise<string> {
@@ -179,32 +164,14 @@ export function useSync() {
     const clientSecret = atob(__GOOGLE_CLIENT_SECRET__)
     if (!clientSecret) throw new Error('VITE_GOOGLE_CLIENT_SECRET not set')
 
-    const res = await fetch('https://oauth2.googleapis.com/token', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        grant_type: 'refresh_token',
-        refresh_token: refreshToken,
-        client_id: clientId,
-        client_secret: clientSecret,
-      }),
-    })
+    const tokens = await doRefreshToken(refreshToken, clientId, clientSecret)
 
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}))
-      throw new Error(err?.error_description || 'Token refresh failed')
+    if (tokens.refreshToken) {
+      saveGoogleToken('refresh_token', tokens.refreshToken)
     }
+    await saveGoogleTokenExpiry(tokens.expiry!)
 
-    const data = await res.json() as { access_token: string; expires_in?: number; refresh_token?: string }
-
-    if (data.refresh_token) {
-      saveGoogleToken('refresh_token', data.refresh_token)
-    }
-
-    const expiryTime = Date.now() + (data.expires_in ?? 3600) * 1000
-    await saveGoogleTokenExpiry(expiryTime)
-
-    return data.access_token
+    return tokens.accessToken
   }
 
   const toggleSyncOnLaunch = useCallback(() => {
@@ -225,7 +192,9 @@ export function useSync() {
       if (existingToken) {
         try {
           await fetch(`https://oauth2.googleapis.com/revoke?token=${encodeURIComponent(existingToken)}`, { method: 'POST' })
-        } catch {}
+        } catch (e) {
+          console.warn('[sync] Failed to revoke existing token:', e)
+        }
         await deleteGoogleToken('access_token')
         await deleteGoogleTokenExpiry()
         setGoogleToken(null)
@@ -237,20 +206,7 @@ export function useSync() {
 
       const codeChallenge = await generateCodeChallenge(codeVerifier)
 
-      const redirectUri = window.location.origin + REDIRECT_PATH
-
-      const params = new URLSearchParams({
-        client_id: clientId,
-        redirect_uri: redirectUri,
-        response_type: 'code',
-        scope: 'https://www.googleapis.com/auth/calendar.calendarlist.readonly https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.app.created',
-        code_challenge: codeChallenge,
-        code_challenge_method: 'S256',
-        access_type: 'offline',
-        prompt: 'consent',
-      })
-
-      window.location.href = `${GOOGLE_AUTH_URL}?${params}`
+      window.location.href = buildAuthUrl(clientId, codeChallenge)
     } catch (e: any) {
       setSyncStatus('error')
       setOauthError(`Google authentication failed: ${e?.message || 'Unknown error'}`)
@@ -288,7 +244,7 @@ export function useSync() {
       }
     }
 
-    const fresh = isGoogleTokenFresh(tokenExpiry ?? undefined)
+    const fresh = isTokenFresh(tokenExpiry ?? undefined)
     console.log('[sync] token freshness:', fresh, 'expiry:', tokenExpiry)
 
     try {

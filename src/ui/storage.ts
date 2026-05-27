@@ -23,8 +23,8 @@ export async function loadTokens(): Promise<ArboxTokens | null> {
 export async function saveTokens(tokens: ArboxTokens | null) {
   try {
     await saveAuthToken(tokens)
-  } catch {
-    // ignore storage failures
+  } catch (e) {
+    console.warn('[storage] Failed to save auth tokens:', e)
   }
 }
 
@@ -49,8 +49,8 @@ export function setLoginLockout(lockout: LoginLockout | null) {
   try {
     if (!lockout) localStorage.removeItem(LOCKOUT_KEY)
     else localStorage.setItem(LOCKOUT_KEY, JSON.stringify(lockout))
-  } catch {
-    // ignore storage failures
+  } catch (e) {
+    console.warn('[storage] Failed to save login lockout:', e)
   }
 }
 
@@ -70,7 +70,7 @@ export function getSeenMessages(): number[] {
 export function saveSeenMessages(ids: number[]) {
   try {
     localStorage.setItem(SEEN_MESSAGES_KEY, JSON.stringify(ids))
-  } catch {
-    // ignore
+  } catch (e) {
+    console.warn('[storage] Failed to save seen messages:', e)
   }
 }
