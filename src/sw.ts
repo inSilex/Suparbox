@@ -3,33 +3,24 @@
 
 /// <reference lib="WebWorker" />
 
+import {
+  DB_NAME,
+  DB_VERSION,
+  AUTH_TOKEN_STORE,
+  AUTO_SIGNUP_STORE,
+  AUTO_SIGNUP_ATTEMPTS_STORE,
+  SYNC_CONFIG_STORE,
+  AUTH_TOKEN_KEY,
+  GOOGLE_REFRESH_TOKEN_KEY,
+  GOOGLE_ACCESS_TOKEN_KEY,
+  CALENDAR_ID_KEY,
+  TOKEN_STORE
+} from './services/dbConfig'
+import type { ArboxTokens as AuthToken, ArboxLesson as AutoSignupLesson, ArboxApiError } from './api/types'
 import { refreshAccessToken, isTokenFresh } from './lib/tokenRefresh'
 import { saveGoogleToken, saveGoogleTokenExpiry } from './services/syncStorage'
 
-const DB_NAME = 'SuparboxSyncDB'
-const AUTH_STORE_KEY = 'authTokens'
-const AUTO_SIGNUP_STORE = 'autoSignupLessons'
-const AUTO_SIGNUP_ATTEMPTS_STORE = 'autoSignupAttempts'
-const SYNC_CONFIG_STORE = 'syncConfig'
-const TOKEN_EXPIRY_KEY = 'access_token_expiry'
 const API_BASE = 'https://apiappv2.arboxapp.com'
-
-interface AuthToken {
-  accessToken: string
-  refreshToken: string
-}
-
-interface AutoSignupLesson {
-  id: number
-  date: string
-  time: string
-  end_time?: string
-  membership_id?: number | null
-  alarm_time?: string
-  coach?: { full_name?: string }
-  box_categories?: { name?: string }
-  locations_box?: { location?: string }
-}
 
 interface AutoSignupAttempt {
   lesson_id: number
@@ -60,7 +51,7 @@ interface SubscribeResult {
 
 function openDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, 8)
+    const req = indexedDB.open(DB_NAME, DB_VERSION)
     req.onupgradeneeded = () => {
       const db = req.result
       if (!db.objectStoreNames.contains(SYNC_CONFIG_STORE)) {
@@ -76,9 +67,9 @@ async function getAuthToken(): Promise<AuthToken | null> {
   try {
     const db = await openDb()
     return new Promise((resolve, reject) => {
-      const tx = db.transaction(AUTH_STORE_KEY, 'readonly')
-      const store = tx.objectStore(AUTH_STORE_KEY)
-      const req = store.get('arbox_auth_token_v1')
+      const tx = db.transaction(AUTH_TOKEN_STORE, 'readonly')
+      const store = tx.objectStore(AUTH_TOKEN_STORE)
+      const req = store.get(AUTH_TOKEN_KEY)
       req.onsuccess = () => resolve(req.result || null)
       req.onerror = () => reject(req.error)
     })
@@ -91,8 +82,8 @@ async function getGoogleToken(key: string): Promise<string | null> {
   try {
     const db = await openDb()
     return new Promise((resolve, reject) => {
-      const tx = db.transaction('googleTokens', 'readonly')
-      const store = tx.objectStore('googleTokens')
+      const tx = db.transaction(TOKEN_STORE, 'readonly')
+      const store = tx.objectStore(TOKEN_STORE)
       const req = store.get(key)
       req.onsuccess = () => resolve(req.result || null)
       req.onerror = () => reject(req.error)
@@ -106,8 +97,8 @@ async function getGoogleTokenExpiry(): Promise<number | null> {
   try {
     const db = await openDb()
     return new Promise((resolve, reject) => {
-      const tx = db.transaction('googleTokens', 'readonly')
-      const store = tx.objectStore('googleTokens')
+      const tx = db.transaction(TOKEN_STORE, 'readonly')
+      const store = tx.objectStore(TOKEN_STORE)
       const req = store.get(TOKEN_EXPIRY_KEY)
       req.onsuccess = () => resolve(req.result || null)
       req.onerror = () => reject(req.error)
@@ -119,7 +110,7 @@ async function getGoogleTokenExpiry(): Promise<number | null> {
 
 
 async function refreshGoogleToken(): Promise<string | null> {
-  const refreshToken = await getGoogleToken('refresh_token')
+  const refreshToken = await getGoogleToken(GOOGLE_REFRESH_TOKEN_KEY)
   if (!refreshToken) return null
 
   try {
@@ -129,7 +120,7 @@ async function refreshGoogleToken(): Promise<string | null> {
     const tokens = await refreshAccessToken(refreshToken, clientId, clientSecret)
 
     if (tokens.refreshToken) {
-      saveGoogleToken('refresh_token', tokens.refreshToken)
+      saveGoogleToken(GOOGLE_REFRESH_TOKEN_KEY, tokens.refreshToken)
     }
     await saveGoogleTokenExpiry(tokens.expiry!)
 
@@ -427,8 +418,8 @@ self.addEventListener('push', (event: PushEvent) => {
         try {
           const autoSyncEnabled = await getAutoSyncEnabled()
           if (autoSyncEnabled) {
-            let googleToken = await getGoogleToken('access_token')
-            const calendarId = await getGoogleToken('arbox_calendar_id')
+            let googleToken = await getGoogleToken(GOOGLE_ACCESS_TOKEN_KEY)
+            const calendarId = await getGoogleToken(CALENDAR_ID_KEY)
             if (googleToken && calendarId) {
               const expiry = await getGoogleTokenExpiry()
               if (!isTokenFresh(expiry ?? undefined)) {

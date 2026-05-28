@@ -145,7 +145,10 @@ export default {
 							body: "You have a new notification!",
 							icon: "/icon.png"
 						},
-						adminContact: "mailto:admin@example.com"
+						adminContact: "mailto:admin@example.com",
+						options: {
+							ttl: 23 * 60 * 60
+						}
 					}
 				});
 
@@ -160,6 +163,7 @@ export default {
 				}
 				else {
 					console.log(response)
+					console.log(await response.json())
 				}
 
 

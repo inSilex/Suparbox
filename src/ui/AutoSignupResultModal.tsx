@@ -1,19 +1,10 @@
 import type { AutoSignupAttempt } from '../services/syncStorage'
+import { formatLessonDateTime } from './WeekUtils'
 import modalStyles from '../styles/modal.module.css'
 
 interface AutoSignupResultModalProps {
   attempts: AutoSignupAttempt[]
   onClose: () => void
-}
-
-function formatLessonDateTime(date?: string, time?: string, endTime?: string): string | null {
-  if (!date || !time) return null
-  const dateObj = new Date(`${date}T${time}`)
-  if (isNaN(dateObj.getTime())) return null
-  const dayStr = dateObj.toLocaleDateString(undefined, { weekday: 'short' })
-  const timeStr = time.slice(0, 5)
-  const endStr = endTime ? `–${endTime.slice(0, 5)}` : ''
-  return `${dayStr} · ${timeStr}${endStr}`
 }
 
 export function AutoSignupResultModal({ attempts, onClose }: AutoSignupResultModalProps) {

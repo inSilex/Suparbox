@@ -1,9 +1,10 @@
 import { useState, useCallback, useEffect } from 'react'
-import type { ArboxLesson } from '../api/arbox'
+import type { ArboxLesson } from '../api/types'
 import { ARBOX_CALENDAR_NAME, GoogleCalendarClient } from '../api/googleCalendar'
 import { reconcileCalendar } from '../services/calendarSyncService'
 import { getGoogleToken, saveGoogleToken, deleteGoogleToken, getCalendarId, saveCalendarId, getMapping, markLessonUnsynced, unmarkLessonUnsynced, getAutoSyncEnabled, saveAutoSyncEnabled, getGoogleTokenExpiry, saveGoogleTokenExpiry, deleteGoogleTokenExpiry } from '../services/syncStorage'
 import { createCalendarEvent, saveLessonMapping, deleteLessonMapping, deleteCalendarEventSilent } from '../services/calendarSyncUtils'
+import { GOOGLE_ACCESS_TOKEN_KEY, GOOGLE_REFRESH_TOKEN_KEY, CALENDAR_ID_KEY } from '../services/dbConfig'
 import { generateCodeVerifier as genCodeVerifier, generateCodeChallenge as genCodeChallenge, exchangeCodeForToken as exchCodeForToken, refreshAccessToken as doRefreshToken, isTokenFresh, buildAuthUrl } from '../lib/googleAuth'
 
 function generateCodeVerifier(): string { return genCodeVerifier() }
@@ -147,7 +148,7 @@ export function useSync() {
     const tokens = await exchCodeForToken(code, verifier, clientId, clientSecret)
     
     if (tokens.refreshToken) {
-      saveGoogleToken('refresh_token', tokens.refreshToken)
+      saveGoogleToken(GOOGLE_REFRESH_TOKEN_KEY, tokens.refreshToken)
     }
     await saveGoogleTokenExpiry(tokens.expiry!)
     
@@ -155,7 +156,7 @@ export function useSync() {
   }
 
   async function refreshGoogleToken(): Promise<string> {
-    const refreshToken = await getGoogleToken('refresh_token')
+    const refreshToken = await getGoogleToken(GOOGLE_REFRESH_TOKEN_KEY)
     if (!refreshToken) throw new Error('No refresh token available')
 
     const clientId = atob(__GOOGLE_CLIENT_ID__)
@@ -167,7 +168,7 @@ export function useSync() {
     const tokens = await doRefreshToken(refreshToken, clientId, clientSecret)
 
     if (tokens.refreshToken) {
-      saveGoogleToken('refresh_token', tokens.refreshToken)
+      saveGoogleToken(GOOGLE_REFRESH_TOKEN_KEY, tokens.refreshToken)
     }
     await saveGoogleTokenExpiry(tokens.expiry!)
 
@@ -188,14 +189,14 @@ export function useSync() {
 
     try {
       // Revoke existing access so Google issues fresh credentials with a new refresh_token
-      const existingToken = await getGoogleToken('access_token')
+      const existingToken = await getGoogleToken(GOOGLE_ACCESS_TOKEN_KEY)
       if (existingToken) {
         try {
           await fetch(`https://oauth2.googleapis.com/revoke?token=${encodeURIComponent(existingToken)}`, { method: 'POST' })
         } catch (e) {
           console.warn('[sync] Failed to revoke existing token:', e)
         }
-        await deleteGoogleToken('access_token')
+        await deleteGoogleToken(GOOGLE_ACCESS_TOKEN_KEY)
         await deleteGoogleTokenExpiry()
         setGoogleToken(null)
         setTokenExpiry(null)
@@ -295,7 +296,7 @@ export function useSync() {
           return syncedIds
         } catch (refreshErr: any) {
           console.error('[sync] token refresh also failed:', refreshErr)
-          await deleteGoogleToken('access_token')
+          await deleteGoogleToken(GOOGLE_ACCESS_TOKEN_KEY)
           await deleteGoogleTokenExpiry()
           setGoogleToken(null)
           setTokenExpiry(null)
@@ -311,8 +312,8 @@ export function useSync() {
   }, [googleToken, arboxCalendarId, createCalendar, tokenExpiry])
 
   const disconnectGoogle = useCallback(async () => {
-    await deleteGoogleToken('access_token')
-    await deleteGoogleToken('refresh_token')
+    await deleteGoogleToken(GOOGLE_ACCESS_TOKEN_KEY)
+    await deleteGoogleToken(GOOGLE_REFRESH_TOKEN_KEY)
     await deleteGoogleTokenExpiry()
     setGoogleToken(null)
     setArboxCalendarId(null)
@@ -356,14 +357,14 @@ export function useSync() {
         if (isAuthError) {
           try {
             const newToken = await refreshGoogleToken()
-            saveGoogleToken('access_token', newToken)
+            saveGoogleToken(GOOGLE_ACCESS_TOKEN_KEY, newToken)
             const retryEvent = await createCalendarEvent(newToken, calendarId, lesson as any)
             await saveLessonMapping(lesson.id, retryEvent)
             setSyncStatus('connected')
             return new Set([lesson.id])
           } catch (refreshErr: any) {
             console.warn('[sync] refresh failed for syncLesson:', refreshErr?.message || String(refreshErr))
-            await deleteGoogleToken('access_token')
+            await deleteGoogleToken(GOOGLE_ACCESS_TOKEN_KEY)
             await deleteGoogleTokenExpiry()
             setGoogleToken(null)
             setTokenExpiry(null)
@@ -374,7 +375,7 @@ export function useSync() {
 
         const isNotFound = e?.response?.error?.errors?.[0]?.reason === 'notFound' || e?.code === 404
         if (isNotFound) {
-          await deleteGoogleToken('arbox_calendar_id')
+          await deleteGoogleToken(CALENDAR_ID_KEY)
           setArboxCalendarId(null)
           const freshClient = new GoogleCalendarClient(googleToken)
           calendarId = await createCalendar(freshClient)

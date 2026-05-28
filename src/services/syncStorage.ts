@@ -1,17 +1,22 @@
-const DB_NAME = 'SuparboxSyncDB'
-const STORE_NAME = 'lessonMappings'
-const TOKEN_STORE = 'googleTokens'
-const AUTH_TOKEN_STORE = 'authTokens'
-const AUTO_SIGNUP_STORE = 'autoSignupLessons'
-const AUTO_SIGNUP_ATTEMPTS_STORE = 'autoSignupAttempts'
-const SYNC_CONFIG_STORE = 'syncConfig'
-
-import type { ArboxLesson, ArboxTokens } from '../api/arbox'
+import {
+  DB_NAME,
+  DB_VERSION,
+  STORE_NAME,
+  TOKEN_STORE,
+  AUTH_TOKEN_STORE,
+  AUTO_SIGNUP_STORE,
+  AUTO_SIGNUP_ATTEMPTS_STORE,
+  SYNC_CONFIG_STORE,
+  AUTH_TOKEN_KEY,
+  AUTO_SYNC_ENABLED_KEY,
+  CALENDAR_ID_KEY
+} from './dbConfig'
+import type { ArboxLesson, ArboxTokens } from '../api/types'
 
 export async function getDb() {
-  console.log('[db] opening DB:', DB_NAME, 'v6')
+  console.log('[db] opening DB:', DB_NAME, 'v', DB_VERSION)
   return new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open(DB_NAME, 8)
+    const request = indexedDB.open(DB_NAME, DB_VERSION)
     request.onupgradeneeded = () => {
       console.log('[db] upgrade needed')
       const db = request.result
@@ -49,140 +54,99 @@ export async function getDb() {
   })
 }
 
-export async function getMapping(lessonId: number): Promise<string | undefined> {
+async function dbOp<T>(
+  storeName: string,
+  mode: IDBTransactionMode,
+  op: (store: IDBObjectStore) => IDBRequest<T>
+): Promise<T> {
   const db = await getDb()
   return new Promise((resolve, reject) => {
-    console.log('[db] getMapping:', lessonId)
-    const transaction = db.transaction(STORE_NAME, 'readonly')
-    const store = transaction.objectStore(STORE_NAME)
-    const request = store.get(lessonId)
+    const transaction = db.transaction(storeName, mode)
+    const store = transaction.objectStore(storeName)
+    const request = op(store)
     request.onsuccess = () => resolve(request.result)
     request.onerror = () => reject(request.error)
   })
 }
 
-export async function saveMapping(lessonId: number, eventId: string): Promise<void> {
+async function dbTx(
+  storeName: string,
+  mode: IDBTransactionMode,
+  op: (store: IDBObjectStore) => void
+): Promise<void> {
   const db = await getDb()
   return new Promise((resolve, reject) => {
-    console.log('[db] saveMapping:', lessonId, eventId)
-    const transaction = db.transaction(STORE_NAME, 'readwrite')
-    const store = transaction.objectStore(STORE_NAME)
-    const request = store.put(eventId, lessonId)
-    request.onsuccess = () => resolve()
-    request.onerror = () => reject(request.error)
+    const transaction = db.transaction(storeName, mode)
+    const store = transaction.objectStore(storeName)
+    op(store)
+    transaction.oncomplete = () => resolve()
+    transaction.onerror = () => reject(transaction.error)
   })
 }
 
+export async function getMapping(lessonId: number): Promise<string | undefined> {
+  console.log('[db] getMapping:', lessonId)
+  return dbOp(STORE_NAME, 'readonly', s => s.get(lessonId))
+}
+
+export async function saveMapping(lessonId: number, eventId: string): Promise<void> {
+  console.log('[db] saveMapping:', lessonId, eventId)
+  return dbOp(STORE_NAME, 'readwrite', s => s.put(eventId, lessonId))
+}
+
 export async function deleteMapping(lessonId: number): Promise<void> {
-  const db = await getDb()
-  return new Promise((resolve, reject) => {
-    console.log('[db] deleteMapping:', lessonId)
-    const transaction = db.transaction(STORE_NAME, 'readwrite')
-    const store = transaction.objectStore(STORE_NAME)
-    const request = store.delete(lessonId)
-    request.onsuccess = () => resolve()
-    request.onerror = () => reject(request.error)
-  })
+  console.log('[db] deleteMapping:', lessonId)
+  return dbOp(STORE_NAME, 'readwrite', s => s.delete(lessonId))
 }
 
 export async function getAllMappings(): Promise<Record<number, string>> {
   console.log('[db] getAllMappings')
-  const db = await getDb()
-  return new Promise((resolve, reject) => {
-    const transaction = db.transaction(STORE_NAME, 'readonly')
-    const store = transaction.objectStore(STORE_NAME)
-    const request = store.openCursor()
-    const results: Record<number, string> = {}
-    request.onsuccess = () => {
-      const cursor = request.result
+  const results: Record<number, string> = {}
+  return dbTx(STORE_NAME, 'readonly', store => {
+    store.openCursor().onsuccess = (e: any) => {
+      const cursor = e.target.result
       if (cursor) {
         results[cursor.key as number] = cursor.value
         cursor.continue()
-      } else {
-        console.log('[db] getAllMappings done:', Object.keys(results).length, 'entries')
-        resolve(results)
       }
     }
-    request.onerror = () => reject(request.error)
+  }).then(() => {
+    console.log('[db] getAllMappings done:', Object.keys(results).length, 'entries')
+    return results
   })
 }
 
 export async function getGoogleToken(key: string): Promise<string | undefined> {
-  const db = await getDb()
-  return new Promise((resolve, reject) => {
-    console.log('[db] getGoogleToken:', key)
-    const transaction = db.transaction(TOKEN_STORE, 'readonly')
-    const store = transaction.objectStore(TOKEN_STORE)
-    const request = store.get(key)
-    request.onsuccess = () => resolve(request.result)
-    request.onerror = () => reject(request.error)
-  })
+  console.log('[db] getGoogleToken:', key)
+  return dbOp(TOKEN_STORE, 'readonly', s => s.get(key))
 }
 
 export async function saveGoogleToken(key: string, value: string): Promise<void> {
-  const db = await getDb()
-  return new Promise((resolve, reject) => {
-    console.log('[db] saveGoogleToken:', key)
-    const transaction = db.transaction(TOKEN_STORE, 'readwrite')
-    const store = transaction.objectStore(TOKEN_STORE)
-    const request = store.put(value, key)
-    request.onsuccess = () => resolve()
-    request.onerror = () => reject(request.error)
-  })
+  console.log('[db] saveGoogleToken:', key)
+  return dbOp(TOKEN_STORE, 'readwrite', s => s.put(value, key))
 }
 
 export async function deleteGoogleToken(key: string): Promise<void> {
-  const db = await getDb()
-  return new Promise((resolve, reject) => {
-    console.log('[db] deleteGoogleToken:', key)
-    const transaction = db.transaction(TOKEN_STORE, 'readwrite')
-    const store = transaction.objectStore(TOKEN_STORE)
-    const request = store.delete(key)
-    request.onsuccess = () => resolve()
-    request.onerror = () => reject(request.error)
-  })
+  console.log('[db] deleteGoogleToken:', key)
+  return dbOp(TOKEN_STORE, 'readwrite', s => s.delete(key))
 }
 
 const TOKEN_EXPIRY_KEY = 'access_token_expiry'
 
 export async function saveGoogleTokenExpiry(timestamp: number): Promise<void> {
-  const db = await getDb()
-  return new Promise((resolve, reject) => {
-    console.log('[db] saveGoogleTokenExpiry:', timestamp)
-    const transaction = db.transaction(TOKEN_STORE, 'readwrite')
-    const store = transaction.objectStore(TOKEN_STORE)
-    const request = store.put(timestamp, TOKEN_EXPIRY_KEY)
-    request.onsuccess = () => resolve()
-    request.onerror = () => reject(request.error)
-  })
+  console.log('[db] saveGoogleTokenExpiry:', timestamp)
+  return dbOp(TOKEN_STORE, 'readwrite', s => s.put(timestamp, TOKEN_EXPIRY_KEY))
 }
 
 export async function getGoogleTokenExpiry(): Promise<number | undefined> {
-  const db = await getDb()
-  return new Promise((resolve, reject) => {
-    console.log('[db] getGoogleTokenExpiry')
-    const transaction = db.transaction(TOKEN_STORE, 'readonly')
-    const store = transaction.objectStore(TOKEN_STORE)
-    const request = store.get(TOKEN_EXPIRY_KEY)
-    request.onsuccess = () => resolve(request.result)
-    request.onerror = () => reject(request.error)
-  })
+  console.log('[db] getGoogleTokenExpiry')
+  return dbOp(TOKEN_STORE, 'readonly', s => s.get(TOKEN_EXPIRY_KEY))
 }
 
 export async function deleteGoogleTokenExpiry(): Promise<void> {
-  const db = await getDb()
-  return new Promise((resolve, reject) => {
-    console.log('[db] deleteGoogleTokenExpiry')
-    const transaction = db.transaction(TOKEN_STORE, 'readwrite')
-    const store = transaction.objectStore(TOKEN_STORE)
-    const request = store.delete(TOKEN_EXPIRY_KEY)
-    request.onsuccess = () => resolve()
-    request.onerror = () => reject(request.error)
-  })
+  console.log('[db] deleteGoogleTokenExpiry')
+  return dbOp(TOKEN_STORE, 'readwrite', s => s.delete(TOKEN_EXPIRY_KEY))
 }
-
-// Calendar ID storage (reuses TOKEN_STORE as a generic key-value store)
-const CALENDAR_ID_KEY = 'arbox_calendar_id'
 
 export async function getCalendarId(): Promise<string | undefined> {
   return getGoogleToken(CALENDAR_ID_KEY)
@@ -202,27 +166,21 @@ const CANCELLED_PREFIX = 'cancelled_lesson_'
 
 export async function getCancelledLessons(): Promise<Set<number>> {
   console.log('[db] getCancelledLessons')
-  const db = await getDb()
-  return new Promise((resolve, reject) => {
-    const transaction = db.transaction(TOKEN_STORE, 'readonly')
-    const store = transaction.objectStore(TOKEN_STORE)
-    const request = store.openCursor()
-    const results = new Set<number>()
-    request.onsuccess = () => {
-      const cursor = request.result
+  const results = new Set<number>()
+  return dbTx(TOKEN_STORE, 'readonly', store => {
+    store.openCursor().onsuccess = (e: any) => {
+      const cursor = e.target.result
       if (cursor) {
-        console.log('[db] cursor key:', cursor.key, 'value:', cursor.value)
         if (typeof cursor.key === 'string' && cursor.key.startsWith(CANCELLED_PREFIX)) {
           const id = parseInt(cursor.key.slice(CANCELLED_PREFIX.length), 10)
           if (!isNaN(id)) results.add(id)
         }
         cursor.continue()
-      } else {
-        console.log('[db] getCancelledLessons done:', [...results])
-        resolve(results)
       }
     }
-    request.onerror = () => reject(request.error)
+  }).then(() => {
+    console.log('[db] getCancelledLessons done:', [...results])
+    return results
   })
 }
 
@@ -240,26 +198,21 @@ const UNSYNCED_PREFIX = 'unsynced_'
 
 export async function getUnsyncedLessons(): Promise<Set<number>> {
   console.log('[db] getUnsyncedLessons')
-  const db = await getDb()
-  return new Promise((resolve, reject) => {
-    const transaction = db.transaction(TOKEN_STORE, 'readonly')
-    const store = transaction.objectStore(TOKEN_STORE)
-    const request = store.openCursor()
-    const results = new Set<number>()
-    request.onsuccess = () => {
-      const cursor = request.result
+  const results = new Set<number>()
+  return dbTx(TOKEN_STORE, 'readonly', store => {
+    store.openCursor().onsuccess = (e: any) => {
+      const cursor = e.target.result
       if (cursor) {
         if (typeof cursor.key === 'string' && cursor.key.startsWith(UNSYNCED_PREFIX)) {
           const id = parseInt(cursor.key.slice(UNSYNCED_PREFIX.length), 10)
           if (!isNaN(id)) results.add(id)
         }
         cursor.continue()
-      } else {
-        console.log('[db] getUnsyncedLessons done:', [...results])
-        resolve(results)
       }
     }
-    request.onerror = () => reject(request.error)
+  }).then(() => {
+    console.log('[db] getUnsyncedLessons done:', [...results])
+    return results
   })
 }
 
@@ -277,7 +230,6 @@ export async function unmarkLessonUnsynced(lessonId: number): Promise<void> {
  */
 export async function cleanupExpiredData(lessons: ArboxLesson[]): Promise<void> {
   console.log('[db] cleanupExpiredData:', lessons.length, 'lessons')
-  const db = await getDb()
   const futureLessonIds = new Set<number>()
   for (const l of lessons) {
     if (l.past === 0 || l.past === false) {
@@ -285,16 +237,11 @@ export async function cleanupExpiredData(lessons: ArboxLesson[]): Promise<void> 
     }
   }
 
-  // Remove cancelled and unsynced entries for lessons not in the future set
-  return new Promise((resolve, reject) => {
-    const transaction = db.transaction(TOKEN_STORE, 'readwrite')
-    const store = transaction.objectStore(TOKEN_STORE)
-    const request = store.openCursor()
-    request.onsuccess = () => {
-      const cursor = request.result
+  return dbTx(TOKEN_STORE, 'readwrite', store => {
+    store.openCursor().onsuccess = (e: any) => {
+      const cursor = e.target.result
       if (cursor) {
         const key = cursor.key
-        console.log('[db] cleanup cursor:', key, typeof key)
         if (typeof key === 'string' && (key.startsWith(CANCELLED_PREFIX) || key.startsWith(UNSYNCED_PREFIX))) {
           const id = parseInt(key.split('_').pop()!, 10)
           if (!isNaN(id) && !futureLessonIds.has(id)) {
@@ -303,37 +250,21 @@ export async function cleanupExpiredData(lessons: ArboxLesson[]): Promise<void> 
           }
         }
         cursor.continue()
-      } else {
-        console.log('[db] cleanupExpiredData done')
-        resolve()
       }
     }
-    request.onerror = () => reject(request.error)
+  }).then(() => {
+    console.log('[db] cleanupExpiredData done')
   })
 }
 
 export async function getAuthToken(): Promise<ArboxTokens | undefined> {
   console.log('[db] getAuthToken')
-  const db = await getDb()
-  return new Promise((resolve, reject) => {
-    const transaction = db.transaction(AUTH_TOKEN_STORE, 'readonly')
-    const store = transaction.objectStore(AUTH_TOKEN_STORE)
-    const request = store.get('arbox_auth_token_v1')
-    request.onsuccess = () => resolve(request.result)
-    request.onerror = () => reject(request.error)
-  })
+  return dbOp(AUTH_TOKEN_STORE, 'readonly', s => s.get(AUTH_TOKEN_KEY))
 }
 
 export async function saveAuthToken(tokens: ArboxTokens | null): Promise<void> {
   console.log('[db] saveAuthToken:', tokens ? 'present' : 'null')
-  const db = await getDb()
-  return new Promise((resolve, reject) => {
-    const transaction = db.transaction(AUTH_TOKEN_STORE, 'readwrite')
-    const store = transaction.objectStore(AUTH_TOKEN_STORE)
-    const request = tokens ? store.put(tokens, 'arbox_auth_token_v1') : store.delete('arbox_auth_token_v1')
-    request.onsuccess = () => resolve()
-    request.onerror = () => reject(request.error)
-  })
+  return dbOp(AUTH_TOKEN_STORE, 'readwrite', s => tokens ? s.put(tokens, AUTH_TOKEN_KEY) : s.delete(AUTH_TOKEN_KEY))
 }
 
 export async function deleteAuthToken(): Promise<void> {
@@ -349,79 +280,43 @@ export type AutoSignupEntry = {
 
 export async function getAutoSignupLessons(): Promise<AutoSignupEntry[]> {
   console.log('[db] getAutoSignupLessons')
-  const db = await getDb()
-  return new Promise((resolve, reject) => {
-    const transaction = db.transaction(AUTO_SIGNUP_STORE, 'readonly')
-    const store = transaction.objectStore(AUTO_SIGNUP_STORE)
-    const request = store.getAll()
-    request.onsuccess = () => {
-      const raw = request.result as any[]
-      resolve(raw.map((l: any) => {
-        const lessonFields: Record<string, unknown> = {}
-        for (const key of Object.keys(l)) {
-          if (!['membership_id', 'alarm_time'].includes(key)) {
-            lessonFields[key] = l[key]
-          }
-        }
-        return {
-          lesson: lessonFields as ArboxLesson,
-          membership_id: l.membership_id ?? null,
-          alarm_time: l.alarm_time || '',
-        }
-      }))
+  return dbOp(AUTO_SIGNUP_STORE, 'readonly', s => s.getAll()).then(raw => (raw as any[]).map((l: any) => {
+    const lessonFields: Record<string, unknown> = {}
+    for (const key of Object.keys(l)) {
+      if (!['membership_id', 'alarm_time'].includes(key)) {
+        lessonFields[key] = l[key]
+      }
     }
-    request.onerror = () => reject(request.error)
-  })
+    return {
+      lesson: lessonFields as ArboxLesson,
+      membership_id: l.membership_id ?? null,
+      alarm_time: l.alarm_time || '',
+    }
+  }))
 }
 
 export async function saveAutoSignupLessons(entries: AutoSignupEntry[]): Promise<void> {
   console.log('[db] saveAutoSignupLessons:', entries.length, 'entries')
-  const db = await getDb()
-  return new Promise((resolve, reject) => {
-    const transaction = db.transaction(AUTO_SIGNUP_STORE, 'readwrite')
-    const store = transaction.objectStore(AUTO_SIGNUP_STORE)
+  return dbTx(AUTO_SIGNUP_STORE, 'readwrite', store => {
     for (const entry of entries) {
       store.put({ ...entry.lesson, membership_id: entry.membership_id, alarm_time: entry.alarm_time })
     }
-    transaction.oncomplete = () => resolve()
-    transaction.onerror = () => reject(transaction.error)
   })
 }
 
 export async function saveAutoSignupLesson(entry: AutoSignupEntry): Promise<void> {
   console.log('[db] saveAutoSignupLesson:', entry.lesson.id, entry.lesson.date, entry.lesson.time)
-  const db = await getDb()
-  return new Promise((resolve, reject) => {
-    const transaction = db.transaction(AUTO_SIGNUP_STORE, 'readwrite')
-    const store = transaction.objectStore(AUTO_SIGNUP_STORE)
-    const request = store.put({ ...entry.lesson, membership_id: entry.membership_id, alarm_time: entry.alarm_time })
-    request.onsuccess = () => resolve()
-    request.onerror = () => reject(request.error)
-  })
+  return dbOp(AUTO_SIGNUP_STORE, 'readwrite', s => s.put({ ...entry.lesson, membership_id: entry.membership_id, alarm_time: entry.alarm_time }))
 }
 
 export async function deleteAutoSignupLesson(lessonId: number): Promise<void> {
   console.log('[db] deleteAutoSignupLesson:', lessonId)
-  const db = await getDb()
-  return new Promise((resolve, reject) => {
-    const transaction = db.transaction(AUTO_SIGNUP_STORE, 'readwrite')
-    const store = transaction.objectStore(AUTO_SIGNUP_STORE)
-    const request = store.delete(lessonId)
-    request.onsuccess = () => resolve()
-    request.onerror = () => reject(request.error)
-  })
+  return dbOp(AUTO_SIGNUP_STORE, 'readwrite', s => s.delete(lessonId))
 }
 
 export async function hasAutoSignupLesson(lessonId: number): Promise<boolean> {
   console.log('[db] hasAutoSignupLesson:', lessonId)
-  const db = await getDb()
-  return new Promise((resolve, reject) => {
-    const transaction = db.transaction(AUTO_SIGNUP_STORE, 'readonly')
-    const store = transaction.objectStore(AUTO_SIGNUP_STORE)
-    const request = store.get(lessonId)
-    request.onsuccess = () => resolve(!!request.result)
-    request.onerror = () => reject(request.error)
-  })
+  return dbOp(AUTO_SIGNUP_STORE, 'readonly', s => s.get(lessonId)).then(r => !!r)
 }
 
 const ALARM_UUID_PREFIX = 'alarm_uuid_'
@@ -456,48 +351,26 @@ export type AutoSignupAttempt = {
 
 export async function getAutoSignupAttempts(): Promise<AutoSignupAttempt[]> {
   console.log('[db] getAutoSignupAttempts')
-  const db = await getDb()
-  return new Promise((resolve, reject) => {
-    const transaction = db.transaction(AUTO_SIGNUP_ATTEMPTS_STORE, 'readonly')
-    const store = transaction.objectStore(AUTO_SIGNUP_ATTEMPTS_STORE)
-    const request = store.getAll()
-    request.onsuccess = () => resolve((request.result || []) as AutoSignupAttempt[])
-    request.onerror = () => reject(request.error)
-  })
+  return dbOp(AUTO_SIGNUP_ATTEMPTS_STORE, 'readonly', s => s.getAll()).then(r => (r || []) as AutoSignupAttempt[])
 }
 
 export async function saveAutoSignupAttempt(attempt: Omit<AutoSignupAttempt, 'id' | 'created_at'>): Promise<void> {
   console.log('[db] saveAutoSignupAttempt:', attempt.lesson_id, attempt.success)
-  const db = await getDb()
-  return new Promise((resolve, reject) => {
-    const transaction = db.transaction(AUTO_SIGNUP_ATTEMPTS_STORE, 'readwrite')
-    const store = transaction.objectStore(AUTO_SIGNUP_ATTEMPTS_STORE)
-    const entry: AutoSignupAttempt = {
-      ...attempt,
-      id: crypto.randomUUID(),
-      created_at: new Date().toISOString(),
-    }
-    const request = store.put(entry, entry.id)
-    request.onsuccess = () => resolve()
-    request.onerror = () => reject(request.error)
-  })
+  const entry: AutoSignupAttempt = {
+    ...attempt,
+    id: crypto.randomUUID(),
+    created_at: new Date().toISOString(),
+  }
+  return dbOp(AUTO_SIGNUP_ATTEMPTS_STORE, 'readwrite', s => s.put(entry, entry.id))
 }
 
 export async function clearAutoSignupAttempts(): Promise<void> {
   console.log('[db] clearAutoSignupAttempts')
-  const db = await getDb()
-  return new Promise((resolve, reject) => {
-    const transaction = db.transaction(AUTO_SIGNUP_ATTEMPTS_STORE, 'readwrite')
-    const store = transaction.objectStore(AUTO_SIGNUP_ATTEMPTS_STORE)
-    const request = store.clear()
-    request.onsuccess = () => resolve()
-    request.onerror = () => reject(request.error)
-  })
+  return dbOp(AUTO_SIGNUP_ATTEMPTS_STORE, 'readwrite', s => s.clear())
 }
 
 export async function cleanupExpiredAttempts(lessons: ArboxLesson[]): Promise<void> {
   console.log('[db] cleanupExpiredAttempts:', lessons.length, 'lessons')
-  const db = await getDb()
   const futureLessonIds = new Set<number>()
   for (const l of lessons) {
     if (l.past === 0 || l.past === false) {
@@ -505,47 +378,28 @@ export async function cleanupExpiredAttempts(lessons: ArboxLesson[]): Promise<vo
     }
   }
 
-  return new Promise((resolve, reject) => {
-    const transaction = db.transaction(AUTO_SIGNUP_ATTEMPTS_STORE, 'readwrite')
-    const store = transaction.objectStore(AUTO_SIGNUP_ATTEMPTS_STORE)
-    const request = store.openCursor()
-    request.onsuccess = () => {
-      const cursor = request.result
+  return dbTx(AUTO_SIGNUP_ATTEMPTS_STORE, 'readwrite', store => {
+    store.openCursor().onsuccess = (e: any) => {
+      const cursor = e.target.result
       if (cursor) {
         const attempt = cursor.value as AutoSignupAttempt
         if (!futureLessonIds.has(attempt.lesson_id)) {
           cursor.delete()
         }
         cursor.continue()
-      } else {
-        console.log('[db] cleanupExpiredAttempts done')
-        resolve()
       }
     }
-    request.onerror = () => reject(request.error)
+  }).then(() => {
+    console.log('[db] cleanupExpiredAttempts done')
   })
 }
 
 export async function getAutoSyncEnabled(): Promise<boolean> {
-  const db = await getDb()
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(SYNC_CONFIG_STORE, 'readonly')
-    const store = tx.objectStore(SYNC_CONFIG_STORE)
-    const req = store.get('auto_sync_enabled')
-    req.onsuccess = () => resolve(req.result === '1')
-    req.onerror = () => reject(req.error)
-  })
+  return dbOp(SYNC_CONFIG_STORE, 'readonly', s => s.get(AUTO_SYNC_ENABLED_KEY)).then(r => r === '1')
 }
 
 export async function saveAutoSyncEnabled(enabled: boolean): Promise<void> {
-  const db = await getDb()
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(SYNC_CONFIG_STORE, 'readwrite')
-    const store = tx.objectStore(SYNC_CONFIG_STORE)
-    const req = store.put(enabled ? '1' : '0', 'auto_sync_enabled')
-    req.onsuccess = () => resolve()
-    req.onerror = () => reject(req.error)
-  })
+  return dbOp(SYNC_CONFIG_STORE, 'readwrite', s => s.put(enabled ? '1' : '0', AUTO_SYNC_ENABLED_KEY))
 }
 
 export async function deleteAutoSyncEnabled(): Promise<void> {

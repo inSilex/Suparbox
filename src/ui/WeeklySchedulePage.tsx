@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, useRef } from 'react'
 import type { ArboxLesson, ArboxBetweenDatesResponse, ArboxApiError, ArboxMembership, ArboxFriendConnection, ArboxScheduleUser } from '../api/arbox'
-import { toISODateLocalKey, weekRangeIso, startOfWeekLocal, addDaysLocal, formatMonthDay, formatDayShort } from './WeekUtils'
+import { toISODateLocalKey, weekRangeIso, startOfWeekLocal, addDaysLocal, formatMonthDay, formatDayShort, formatTime } from './WeekUtils'
 import { FriendInviteModal } from './FriendInviteModal'
 import { createErrorHandler } from './AppErrorDisplay'
 import layoutStyles from '../styles/layout.module.css'
@@ -409,7 +409,7 @@ export function WeeklySchedulePage(props: {
                 return (
                   <div key={`${l.id}-${l.time}-${l.date}`} className={`${weeklyScheduleStyles.selectedLesson} ${past ? weeklyScheduleStyles.selectedLessonPast : ''} ${booked ? weeklyScheduleStyles.selectedLessonBooked : ''} ${highlightedLessonIds.has(l.id) ? weeklyScheduleStyles.lessonHighlight : ''}`}>
                     <div className={weeklyScheduleStyles.selectedLessonInfo}>
-                      <div className={weeklyScheduleStyles.selectedLessonTime}>{l.time?.slice(0, 5) ?? '—'}</div >
+                      <div className={weeklyScheduleStyles.selectedLessonTime}>{formatTime(l.time) || '—'}</div >
                       <div className={weeklyScheduleStyles.selectedLessonDetails}>
                         <div className={weeklyScheduleStyles.selectedLessonInstructor}>{boxLabel(l)}</div >
                         <div className={weeklyScheduleStyles.selectedLessonInstructorName}>{coachFullName(l)}</div >
@@ -461,7 +461,7 @@ export function WeeklySchedulePage(props: {
         <FriendInviteModal
           friends={friends}
           currentUserId={currentUserId}
-          lessonLabel={`${boxLabel(inviteLesson)} at ${inviteLesson.time?.slice(0, 5)}`}
+          lessonLabel={`${boxLabel(inviteLesson)} at ${formatTime(inviteLesson.time)}`}
           bookedUserIds={new Set((inviteLesson.booked_users ?? []).map(u => u.id))}
           onSelect={(friendId) => {
             onInviteFriend?.(inviteLesson, friendId)
@@ -502,7 +502,7 @@ function LessonRow(props: {
   return (
     <div className={`${weeklyScheduleStyles.lessonRow} ${isPast ? weeklyScheduleStyles.lessonRowPast : ''} ${booked ? weeklyScheduleStyles.lessonRowBooked : ''} ${onStandby ? weeklyScheduleStyles.lessonRowStandby : ''} ${props.isHighlighted ? weeklyScheduleStyles.lessonHighlight : ''} ${isRegistrationDisabled ? weeklyScheduleStyles.lessonRowDisabled : ''}`}>
       <div className={weeklyScheduleStyles.lessonInfo}>
-        <div className={weeklyScheduleStyles.lessonTime}>{props.lesson.time?.slice(0, 5) ?? '—'}</div >
+        <div className={weeklyScheduleStyles.lessonTime}>{formatTime(props.lesson.time) || '—'}</div >
        <div className={weeklyScheduleStyles.lessonClub}>{props.boxLabel}</div >
        <div className={weeklyScheduleStyles.lessonInstructorName}>{props.coachName}</div >
          <div className={weeklyScheduleStyles.lessonBookings}>
