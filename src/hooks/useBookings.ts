@@ -21,7 +21,7 @@ function saveSyncedIds(ids: Set<number>): void {
   }
 }
 
-export function useBookings(client: ArboxClient) {
+export function useBookings(client: ArboxClient | null) {
   const [userClasses, setUserClasses] = useState<ArboxLesson[]>([])
   const [userClassesLoaded, setUserClassesLoaded] = useState(false)
   const [bookingBusy, setBookingBusy] = useState<Record<number, boolean>>({})
@@ -72,6 +72,7 @@ export function useBookings(client: ArboxClient) {
   }, [userClasses])
 
   const fetchUserClasses = useCallback(async (id: number): Promise<ArboxLesson[]> => {
+    if (!client) return []
     try {
       const now = new Date().toISOString().split('T')[0]
       
@@ -92,6 +93,7 @@ export function useBookings(client: ArboxClient) {
   }, [client])
 
   const unsubscribeFromLesson = useCallback(async (scheduleUserId: number, scheduleId: number): Promise<void> => {
+    if (!client) return
     try {
       await client.unsubscribeFromLesson({ schedule_user_id: scheduleUserId, schedule_id: scheduleId })
 

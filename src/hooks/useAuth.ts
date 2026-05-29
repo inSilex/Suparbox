@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState, useRef, useCallback } from 'react'
 import { createArboxClient, type ArboxApiError, type ArboxProfileResponse, type ArboxUserProfile, type ArboxMembership, type ArboxClubLocation, type ArboxClient, type ArboxTokens } from '../api/arbox'
-import type { ArboxBoxMessage, ArboxScheduleInvitation } from '../api/arbox'
 
 function describeError(e: unknown) {
   const err = e as Partial<ArboxApiError> & { message?: string }
@@ -11,15 +10,7 @@ function describeError(e: unknown) {
   return String(e)
 }
 
-export interface FeedData {
-  apiMessages: ArboxBoxMessage[]
-  waitlistUpgrades: ArboxBoxMessage[]
-  scheduleInvitations: ArboxScheduleInvitation[]
-}
-
-export interface ShellData {
-  feedData: FeedData
-}
+export interface ShellData {}
 
 export function useAuth() {
   const [tokens, setTokens] = useState<ArboxTokens | null>(null)
@@ -59,51 +50,6 @@ export function useAuth() {
 
   const bootAbortRef = useRef<AbortController | null>(null)
 
-  async function fetchFeed(): Promise<FeedData> {
-    try {
-      const res = await client.feed()
-      const apiMessages = res?.boxMessage ?? []
-      
-      const topPriorityItems = (res as any)?.topPriority?.items ?? []
-      
-      // Extract invitations from v15 feed structure
-      const scheduleInvitations: ArboxScheduleInvitation[] = topPriorityItems
-        .filter((item: any) => item.action === 'scheduleInvitation')
-        .map((item: any) => {
-          const fcUser = item.friend_connection?.user ?? null
-          return {
-            id: item.id,
-            users_id: item.users_id ?? 0,
-            friend_connection_id: item.friend_connection_id ?? 0,
-            schedule_id: item.schedule_id,
-            action: item.action,
-            created_at: item.created_at,
-            schedule: item.schedule ? {
-              id: item.schedule.id,
-              date: item.schedule.date || '',
-              time: item.schedule.time || '',
-              end_time: item.schedule.end_time ?? null,
-              box_category_fk: item.schedule.box_categories?.name ? 1 : null,
-              locations_box_fk: item.schedule.locations_box_fk ?? null,
-              coach_fk: item.schedule.coach_fk ?? null,
-            } : undefined,
-            friend_connection: fcUser ? {
-              user: fcUser,
-              friend_user: fcUser,
-            } : undefined,
-          } as ArboxScheduleInvitation
-        })
-
-      return {
-        apiMessages,
-        waitlistUpgrades: [],
-        scheduleInvitations,
-      }
-    } catch {
-      return { apiMessages: [], waitlistUpgrades: [], scheduleInvitations: [] }
-    }
-  }
-
   async function refreshShellData(): Promise<ShellData> {
     setLoadingStepLabel('Loading your profile...')
     setLoadingProgress(40)
@@ -135,11 +81,6 @@ export function useAuth() {
     const bid = p.data.boxes?.[0] ?? null
     setBoxesId(bid)
 
-    setLoadingStepLabel('Loading feed...')
-    setLoadingProgress(60)
-
-    const feedData = await fetchFeed()
-
     if (bid) {
       try {
         setLoadingStepLabel('Almost ready...')
@@ -159,7 +100,7 @@ export function useAuth() {
     setLoadingProgress(100)
     setLoadingStepLabel('Almost ready...')
 
-    return { feedData }
+    return {}
   }
 
   useEffect(() => {

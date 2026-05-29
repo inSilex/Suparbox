@@ -221,10 +221,16 @@ function AppInner() {
   }
 
   // Initialize domain-specific hooks
-  const feed = useFeed(() => client.feed())
-  const bookings = useBookings(client)
+  const feed = useFeed(profile ? client : null)
+  const bookings = useBookings(profile ? client : null)
   const sync = useSync()
-  const invitations = useInvitations(client, selectedMembershipId)
+  const invitations = useInvitations(profile ? client : null, selectedMembershipId)
+
+  useEffect(() => {
+    if (feed.scheduleInvitations.length > 0) {
+      invitations.setScheduleInvitations(feed.scheduleInvitations)
+    }
+  }, [feed.scheduleInvitations])
 
   // Refs to avoid stale closures
   const boxesIdRef = useRef(boxesId)
