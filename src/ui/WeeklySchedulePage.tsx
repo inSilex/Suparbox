@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, useRef } from 'react'
-import type { ArboxLesson, ArboxBetweenDatesResponse, ArboxApiError, ArboxMembership, ArboxFriendConnection, ArboxScheduleUser } from '../api/arbox'
+import type { ArboxLesson, ArboxBetweenDatesResponse, ArboxApiError, ArboxMembership, ArboxFriendConnection } from '../api/arbox'
 import { toISODateLocalKey, weekRangeIso, startOfWeekLocal, addDaysLocal, formatMonthDay, formatDayShort, formatTime } from './WeekUtils'
+import { FriendAvatars } from './FriendAvatars'
 import { FriendInviteModal } from './FriendInviteModal'
 import { createErrorHandler } from './AppErrorDisplay'
 import layoutStyles from '../styles/layout.module.css'
@@ -22,6 +23,7 @@ export function WeeklySchedulePage(props: {
   currentUserId?: number
   onInviteFriend?: (lesson: ArboxLesson, friendUserId: number) => void
   onDataReady?: () => void
+  onLessonsReady?: (lessons: ArboxLesson[]) => void
   onAction?: (lesson: ArboxLesson) => void
   scheduleKey?: number
   autoSignupSet?: Set<number>
@@ -142,7 +144,7 @@ export function WeeklySchedulePage(props: {
         const newLessons = Array.isArray(res?.data) ? res.data : []
         setLessons(newLessons)
         
-        clearTimeout(readyTimer ?? undefined)
+        props.onLessonsReady?.(newLessons)
         
         // Notify parent on first successful data load
         if (!initialLoadDoneRef.current && boxesId) {
@@ -556,35 +558,6 @@ function LessonRow(props: {
   )
 }
 
-const MAX_AVATARS = 3
-
-function FriendAvatars(props: { bookedUsers: ArboxScheduleUser[]; friendIds: Set<number> }) {
-  const friends = props.bookedUsers.filter(u => u.is_user && props.friendIds.has(u.id))
-  if (friends.length === 0) return null
-  
-  const visible = friends.slice(0, MAX_AVATARS)
-  const overflow = friends.length - MAX_AVATARS
-
-  return (
-    <div className={weeklyScheduleStyles.friendAvatars}>
-      {visible.map((u) => (
-        <div key={u.id} className={weeklyScheduleStyles.friendAvatarWrapper}>
-          {u.image ? (
-            <img src={u.image} alt="" className={weeklyScheduleStyles.friendAvatarImg} />
-          ) : (
-            <div className={weeklyScheduleStyles.friendAvatarFallback}>{(u.first_name?.[0] ?? '') + (u.last_name?.[0] ?? '')}</div>
-          )}
-          {u.full_name && <span className={weeklyScheduleStyles.friendTooltip}>{u.full_name}</span>}
-        </div>
-      ))}
-      {overflow > 0 && (
-        <div className={weeklyScheduleStyles.friendAvatarWrapper}>
-          <div className={`${weeklyScheduleStyles.friendAvatarFallback} ${weeklyScheduleStyles.friendAvatarOverflow}`}>+{overflow}</div>
-        </div>
-      )}
-    </div>
-  )
-}
 
 function LessonActions(props: {
   lesson: ArboxLesson

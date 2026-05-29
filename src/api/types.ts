@@ -219,16 +219,7 @@ export type ArboxScheduleInvitation = {
     schedule_id: number
     action: string
     created_at: string
-    schedule?: {
-        id: number
-        date: string
-        time: string
-        end_time?: string | null
-        box_category_fk?: number | null
-        locations_box_fk?: number | null
-        coach_fk?: number | null
-        status?: string | null
-    } | null
+    schedule?: ArboxLesson | null
     friend_connection?: {
         user?: {
             id: number

@@ -1,5 +1,6 @@
- import { useState } from 'react'
+ import { useState, useMemo } from 'react'
 import type { ArboxLesson, ArboxFriendConnection } from '../api/arbox'
+import { FriendAvatars } from './FriendAvatars'
 import { FriendInviteModal } from './FriendInviteModal'
 import layoutStyles from '../styles/layout.module.css'
 import bookingsStyles from '../styles/bookings.module.css'
@@ -37,6 +38,17 @@ export function BookingsPage(props: {
   const [showHistory, setShowHistory] = useState(false)
   const [inviteOpenLessonId, setInviteOpenLessonId] = useState<number | null>(null)
   const inviteOpenLesson = lessons.find((l) => l.id === inviteOpenLessonId) || null
+
+  const friendIds = useMemo(() => {
+    if (!friends || !currentUserId) return new Set<number>()
+    const ids = new Set<number>()
+    for (const fc of friends) {
+      if (fc.users_id === currentUserId && fc.friend_user?.is_user) ids.add(fc.friend_users_id)
+      else if (fc.friend_users_id === currentUserId && fc.user?.is_user) ids.add(fc.users_id)
+    }
+    return ids
+  }, [friends, currentUserId])
+
   const [bookingError, setBookingError] = useState<string | null>(null)
 
   // Filter based on checkbox
@@ -199,6 +211,7 @@ export function BookingsPage(props: {
                     <div className={bookingsStyles.bookingCategory}>{l.box_categories?.name || 'Class'}</div >
                     <div className={bookingsStyles.bookingCoach}>with {l.coach?.full_name || 'Coach'}</div >
                     <div className={bookingsStyles.bookingLocation}>{l.locations_box?.location}</div >
+                    <FriendAvatars bookedUsers={l.booked_users ?? undefined} friendIds={friendIds} />
                   </div >
                 </div >
 

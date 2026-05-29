@@ -2,14 +2,16 @@ import tabBarStyles from '../styles/tabs.module.css'
 import type { ArboxLesson } from '../api/arbox'
 
 interface AppTabBarProps {
-  activeTab: 'schedule' | 'bookings' | 'auto-signup'
-  setActiveTab: (tab: 'schedule' | 'bookings' | 'auto-signup') => void
+  activeTab: 'schedule' | 'bookings' | 'auto-signup' | 'news'
+  setActiveTab: (tab: 'schedule' | 'bookings' | 'auto-signup' | 'news') => void
   userClassesLoaded: boolean
   boxesId: number | null
   fetchUserClasses: (id: number) => Promise<ArboxLesson[]>
   syncBusy?: boolean
   syncCompleteAt?: number | null
   autoSignupCount?: number
+  newsUnreadCount?: number
+  inviteCount?: number
 }
 
 export function AppTabBar({ 
@@ -20,7 +22,9 @@ export function AppTabBar({
   fetchUserClasses,
   syncBusy,
   syncCompleteAt,
-  autoSignupCount
+  autoSignupCount,
+  newsUnreadCount,
+  inviteCount
 }: AppTabBarProps) {
   const showCheck = syncCompleteAt && (Date.now() - syncCompleteAt < 5000)
 
@@ -50,6 +54,17 @@ export function AppTabBar({
         >
           Auto Signup{autoSignupCount !== undefined && autoSignupCount > 0 ? (
             <span style={{ marginLeft: 4, fontSize: 11, opacity: 0.7 }}>{autoSignupCount}</span>
+          ) : null}
+        </button>
+
+        <button
+          className={`${tabBarStyles.tabBtn} ${activeTab === 'news' ? tabBarStyles.tabBtnActive : ''} ${newsUnreadCount ? tabBarStyles.tabBtnHasUnread : ''}`}
+          onClick={() => setActiveTab('news')}
+        >
+          <span style={{ fontWeight: inviteCount && inviteCount > 0 ? 700 : undefined }}>News</span>{inviteCount && inviteCount > 0 ? (
+            <span style={{ marginLeft: 4, fontSize: 12, fontWeight: 700 }}>({inviteCount})</span>
+          ) : null}{newsUnreadCount && newsUnreadCount > 0 ? (
+            <span style={{ marginLeft: 4, fontSize: 11 }}>{newsUnreadCount}</span>
           ) : null}
         </button>
 

@@ -1,7 +1,7 @@
 import { useState, useCallback } from 'react'
 import type { ArboxClient, ArboxScheduleInvitation } from '../api/arbox'
 
-export function useInvitations(client: ArboxClient | null, membershipUserId: number | null) {
+export function useInvitations(client: ArboxClient | null, membershipUserId: number | null, onError?: (msg: string) => void) {
   const [scheduleInvitations, setScheduleInvitations] = useState<ArboxScheduleInvitation[]>([])
   const [inviteBusy, setInviteBusy] = useState<Set<number>>(new Set())
 
@@ -21,6 +21,20 @@ export function useInvitations(client: ArboxClient | null, membershipUserId: num
     })
   }, [])
 
+  function parseError(e: unknown): string {
+    const err = e as Partial<{ message: string; status: number; bodyText: string }> & { message?: string }
+    if (err?.status === 401 || err?.status === 403) return 'Authentication expired. Please log in again.'
+    if (err?.status === 429) return 'Too many requests. Please wait a moment and try again.'
+    if (err?.bodyText && err.status !== undefined) {
+      try {
+        const body = JSON.parse(err.bodyText)
+        const msg = body?.error?.messageToUser || body?.message || body?.error?.message
+        return Array.isArray(msg) ? (msg[0]?.message || msg[0]) : (msg || err.message || 'Failed to accept invitation.')
+      } catch { /* ignore */ }
+    }
+    return err?.message || 'Failed to accept invitation.'
+  }
+
   const onAcceptInvite = useCallback(async (inv: ArboxScheduleInvitation) => {
     if (!client || !membershipUserId || !inv.schedule_id) return
     markInviteBusy(inv.id)
@@ -31,11 +45,11 @@ export function useInvitations(client: ArboxClient | null, membershipUserId: num
       })
       setScheduleInvitations(prev => prev.filter(i => i.id !== inv.id))
     } catch (e) {
-      console.error('Failed to accept invitation:', e)
+      onError?.(parseError(e))
     } finally {
       markInviteNotBusy(inv.id)
     }
-  }, [client, membershipUserId, markInviteBusy, markInviteNotBusy])
+  }, [client, membershipUserId, markInviteBusy, markInviteNotBusy, onError])
 
   const onDismissInvite = useCallback(async (inv: ArboxScheduleInvitation) => {
     if (!client) return
@@ -44,11 +58,11 @@ export function useInvitations(client: ArboxClient | null, membershipUserId: num
       await client.dismissFeedItem({ id: inv.id })
       setScheduleInvitations(prev => prev.filter(i => i.id !== inv.id))
     } catch (e) {
-      console.error('Failed to dismiss invitation:', e)
+      onError?.(parseError(e))
     } finally {
       markInviteNotBusy(inv.id)
     }
-  }, [client, markInviteBusy, markInviteNotBusy])
+  }, [client, markInviteBusy, markInviteNotBusy, onError])
 
   return {
     scheduleInvitations,

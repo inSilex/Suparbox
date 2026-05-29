@@ -4,7 +4,7 @@ import { MenuBar } from './MenuBar'
 import { LoginPage } from './LoginPage'
 import { WeeklySchedulePage } from './WeeklySchedulePage'
 import { BookingsPage } from './BookingsPage'
-import { AnnouncementBanner } from './AnnouncementBanner'
+import { NewsPage } from './NewsPage'
 import { useAuth } from '../hooks/useAuth'
 import { useFeed } from '../hooks/useFeed'
 import { useBookings } from '../hooks/useBookings'
@@ -88,7 +88,7 @@ function AppInner() {
     boxesId, refreshShellData, onLogout,
   } = auth
 
-  const [activeTab, setActiveTab] = useState<'schedule' | 'bookings' | 'auto-signup'>('schedule')
+  const [activeTab, setActiveTab] = useState<'schedule' | 'bookings' | 'auto-signup' | 'news'>('schedule')
   const [scheduleLoading, setScheduleLoading] = useState(true)
   const [syncError, setSyncError] = useState<{ message: string; lesson: ArboxLesson | null }>({ message: '', lesson: null })
   const [syncCompleteAt, setSyncCompleteAt] = useState<number | null>(null)
@@ -224,7 +224,7 @@ function AppInner() {
   const feed = useFeed(profile ? client : null)
   const bookings = useBookings(profile ? client : null)
   const sync = useSync()
-  const invitations = useInvitations(profile ? client : null, selectedMembershipId)
+  const invitations = useInvitations(profile ? client : null, selectedMembershipId, showError)
 
   useEffect(() => {
     if (feed.scheduleInvitations.length > 0) {
@@ -413,15 +413,7 @@ function AppInner() {
       {scheduleLoading && activeTab === 'schedule' ? (
         <LoadingOverlay progress={100} label="Loading weekly schedule..." />
       ) : null}
-      <AnnouncementBanner
-        messages={feed.feedMessages}
-        invitations={invitations.scheduleInvitations}
-        seenIds={feed.seenIds}
-        onDismissNews={feed.onDismissNews}
-        onAcceptInvite={invitations.onAcceptInvite}
-        onDismissInvite={invitations.onDismissInvite}
-        inviteBusy={invitations.inviteBusy}
-      />          <MenuBar 
+          <MenuBar 
             profile={profile} 
             onLogout={onLogout}
             memberships={memberships}
@@ -441,6 +433,8 @@ function AppInner() {
             syncBusy={sync.syncBusy}
             syncCompleteAt={syncCompleteAt}
             autoSignupCount={autoSignupIds.size || undefined}
+            newsUnreadCount={feed.unreadCount}
+            inviteCount={invitations.scheduleInvitations.length || undefined}
           />
 
           <AppErrorDisplay />
@@ -525,6 +519,20 @@ function AppInner() {
 
           <div className={activeTab === 'auto-signup' ? '' : layoutStyles.hiddenTab}>
             <AutoSignupPage lessons={Array.from(autoSignupLessons.values()) as any} onRemoveAutoSignup={(id) => { const l = autoSignupLessons.get(id); if (l) handleAutoSignupToggle(l.lesson) }} />
+          </div>
+
+          <div className={activeTab === 'news' ? '' : layoutStyles.hiddenTab}>
+            <NewsPage 
+              messages={feed.feedMessages}
+              invitations={invitations.scheduleInvitations}
+              seenIds={feed.seenIds}
+              onDismissNews={feed.onDismissNews}
+              onAcceptInvite={invitations.onAcceptInvite}
+              onDismissInvite={invitations.onDismissInvite}
+              inviteBusy={invitations.inviteBusy}
+              friends={profile?.friend_connection ?? undefined}
+              currentUserId={profile?.id}
+            />
           </div>
 
           <Footer install={install} />

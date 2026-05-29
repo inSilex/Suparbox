@@ -61,6 +61,16 @@
 
 .bookingDateTime {
   min-width: 120px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.bookingDetails {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
 }
 
 .bookingDate {
@@ -297,6 +307,75 @@
 @keyframes spin {
   from { transform: rotate(0deg); }
   to { transform: rotate(360deg); }
+}
+
+/* ── Friend Avatars (shared) ── */
+.friendAvatars {
+  display: inline-flex;
+  gap: 0;
+}
+
+.friendAvatarWrapper {
+  position: relative;
+}
+
+.friendAvatarImg,
+.friendAvatarFallback {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 9px;
+  font-weight: 600;
+  color: #fff;
+  background: var(--accent);
+  overflow: hidden;
+}
+
+.friendAvatarImg {
+  object-fit: cover;
+  border: 1.5px solid var(--bg);
+}
+
+.friendAvatarFallback {
+  text-transform: uppercase;
+}
+
+.friendAvatarOverflow {
+  font-size: 8px;
+  background: rgba(0, 0, 0, 0.4);
+}
+
+.friendAvatars .friendAvatarWrapper:not(:first-child) {
+  margin-left: -6px;
+}
+
+.friendTooltip {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(0, 0, 0, 0.85);
+  color: #fff;
+  padding: 3px 8px;
+  border-radius: 4px;
+  font-size: 12px;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+  z-index: 10;
+}
+
+.friendAvatarWrapper:hover .friendTooltip {
+  opacity: 1;
+}
+
+/* ── Announcement invite styling (for NewsPage) ── */
+.announcementInvite {
+  background: var(--accent-bg);
 }
 
 @media (max-width: 600px) {
