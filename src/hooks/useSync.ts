@@ -171,6 +171,7 @@ export function useSync() {
       saveGoogleToken(GOOGLE_REFRESH_TOKEN_KEY, tokens.refreshToken)
     }
     await saveGoogleTokenExpiry(tokens.expiry!)
+    setTokenExpiry(tokens.expiry!)
 
     return tokens.accessToken
   }
