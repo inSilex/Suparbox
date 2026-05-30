@@ -1,0 +1,24 @@
+{
+	"name": "suparbox-alarm-worker",
+	"main": "src/index.ts",
+	"compatibility_date": "2026-05-24",
+	"observability": {
+		"enabled": true
+	},
+	"upload_source_maps": true,
+	"compatibility_flags": [
+		"nodejs_compat"
+	],
+	"d1_databases": [
+		{
+			"binding": "suparbox_alarms",
+			"database_name": "suparbox_alarms",
+			"database_id": "31d17984-b50e-471c-b29f-1c4d7547d538"
+		}
+	],
+	"triggers": {
+		"crons": [
+			"*/15 * * * *"
+		]
+	}
+}

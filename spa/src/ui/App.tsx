@@ -19,7 +19,7 @@ import { ErrorProvider } from './AppErrorDisplay'
 import { Footer } from './Footer'
 import { AutoSignupPage } from './AutoSignupPage'
 import { setupAlarm, deleteAlarm } from '../hooks/useAlarms'
-import { deleteAutoSignupLesson, getAlarmUuid, deleteAlarmUuid, saveAlarmUuid, saveAutoSignupLesson, getAutoSignupAttempts, type AutoSignupEntry, type AutoSignupAttempt } from '../services/syncStorage'
+import { deleteAutoSignupLesson, getAlarmUuid, deleteAlarmUuid, saveAlarmUuid, saveAutoSignupLesson, getAutoSignupAttempts, getAutoSignupLessons, getDb, type AutoSignupEntry, type AutoSignupAttempt } from '../services/syncStorage'
 import { AutoSignupResultModal } from './AutoSignupResultModal'
 
 function useInstallPrompt() {
@@ -99,7 +99,6 @@ function AppInner() {
   useEffect(() => {
     let cancelled = false
     async function load() {
-      const { getAutoSignupLessons } = await import('../services/syncStorage')
       const lessons = await getAutoSignupLessons()
       if (!cancelled) {
         setAutoSignupLessons(new Map(lessons.map(l => [l.lesson.id, l])))
@@ -154,7 +153,6 @@ function AppInner() {
     setPendingAutoSignupAttempts([])
     
     try {
-      const { getDb } = await import('../services/syncStorage')
       const db = await getDb()
       return new Promise<void>((resolve, reject) => {
         const transaction = db.transaction('autoSignupAttempts', 'readwrite')

@@ -5,6 +5,9 @@ hars
 .idea
 .junie
 
+#Agents
+.opencode
+
 # Logs
 logs
 *.log

@@ -57,14 +57,14 @@ export async function getDb() {
 async function dbOp<T>(
   storeName: string,
   mode: IDBTransactionMode,
-  op: (store: IDBObjectStore) => IDBRequest<T>
+  op: (store: IDBObjectStore) => IDBRequest<any>
 ): Promise<T> {
   const db = await getDb()
   return new Promise((resolve, reject) => {
     const transaction = db.transaction(storeName, mode)
     const store = transaction.objectStore(storeName)
-    const request = op(store)
-    request.onsuccess = () => resolve(request.result)
+    const request = op(store) as IDBRequest<T>
+    request.onsuccess = () => resolve(request.result as T)
     request.onerror = () => reject(request.error)
   })
 }

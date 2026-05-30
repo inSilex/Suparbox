@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, useRef, useCallback } from 'react'
 import { createArboxClient, type ArboxApiError, type ArboxProfileResponse, type ArboxUserProfile, type ArboxMembership, type ArboxClubLocation, type ArboxClient, type ArboxTokens } from '../api/arbox'
+import { saveTokens, loadTokens } from '../ui/storage'
 
 function describeError(e: unknown) {
   const err = e as Partial<ArboxApiError> & { message?: string }
@@ -22,7 +23,6 @@ export function useAuth() {
       getTokens: () => tokensRef.current,
       setTokens: async (t) => {
         setTokens(t)
-        const { saveTokens } = await import('../ui/storage')
         await saveTokens(t)
       },
       whiteLabel: 'Arbox',
@@ -112,8 +112,7 @@ export function useAuth() {
       setLoadingProgress(25)
       setLoadingStepLabel('Connecting...')
 
-      const { loadTokens: loadTokensFn } = await import('../ui/storage')
-      const existing = await loadTokensFn()
+      const existing = await loadTokens()
       if (existing) {
         setTokens(existing)
         tokensRef.current = existing

@@ -1,4 +1,5 @@
 import {buildPushHTTPRequest} from "@pushforge/builder";
+import type { AlarmRequest } from "@shared/alarm";
 
 const ALARM_INTERVAL_MINUTES = 15;
 
@@ -18,7 +19,7 @@ function addCors(response: Response): Response {
 const MAX_ALARM_HOURS = 14 * 24 // 14 days in hours
 
 export default {
-	async fetch(request, env) {
+	async fetch(request: Request, env: Env) {
 		if (request.method === "OPTIONS") {
 			return new Response(null, { headers: CORS_HEADERS })
 		}
@@ -82,14 +83,13 @@ export default {
 		if (typeof subscription_json !== "string") return addCors(Response.json({ error: "subscription_json must be a string" }, { status: 400 }))
 		if (typeof booking_json !== "string") return addCors(Response.json({ error: "booking_json must be a string" }, { status: 400 }))
 
-		const parsedSubscription = JSON.parse(subscription_json)
-		const parsedBooking = JSON.parse(booking_json)
+		const alarmReq: AlarmRequest = { alarm_time, subscription_json, booking_json }
 
 		const alarmDate = new Date(alarm_time)
 		if (isNaN(alarmDate.getTime())) return addCors(Response.json({ error: "Invalid alarm_time" }, { status: 400 }))
 
 		const now = new Date()
-		//if (alarmDate <= now) return addCors(Response.json({ error: "alarm_time must be in the future" }, { status: 400 }))
+		if (alarmDate <= now) return addCors(Response.json({ error: "alarm_time must be in the future" }, { status: 400 }))
 
 		const maxMs = MAX_ALARM_HOURS * 60 * 60 * 1000
 		if (alarmDate.getTime() - now.getTime() > maxMs) return addCors(Response.json({ error: "alarm_time cannot be more than 14 days in the future" }, { status: 400 }))
@@ -120,7 +120,7 @@ export default {
 		return addCors(Response.json({ success: true, alarm_time: isoAlarmTime, uuid }))
 	},
 
-	async scheduled(controller, env, ctx) {
+	async scheduled(controller: ScheduledController, env: Env, ctx: ExecutionContext) {
 		const now = new Date().toISOString()
 
 		const result = await env.suparbox_alarms.prepare(
@@ -130,24 +130,21 @@ export default {
 		if (result?.results) {
 			for (const row of result.results as Array<{ id: number; alarm_time: string, subscription_json: string }>) {
 				const id = row.id
-				const alarmTime = row.alarm_time
 				const subscription = JSON.parse(row.subscription_json)
-				const privateJWK = {"alg":"ES256","key_ops":["sign"],"ext":true,"kty":"EC","x":"QLuuLgdlz9_tXZDHKEWDrvNOZoiNvxm2PVJKjk7_nqA","y":"VD9io1DYviVvnMUb_yPgri-LDPaLXG3W0EtxLcv3KcI","crv":"P-256","d":"pj3pxW30hDf-gU2907Gv7oG7kt4s3h7tLKh-IFS9Jwk"}
+				const privateJWK = JSON.parse(env.PUSH_PRIVATE_JWK)
+				const PUSH_TTL = 23 * 60 * 60
 
-				console.log(`Alarm triggered: ${alarmTime} (id=${id})`)
+				console.log(`Alarm triggered: ${row.alarm_time} (id=${id})`)
 
 				const { endpoint, headers, body } = await buildPushHTTPRequest({
 					privateJWK,
 					subscription,
 					message: {
 						payload: {
-							title: "New Message",
-							body: "You have a new notification!",
-							icon: "/icon.png"
 						},
-						adminContact: "mailto:admin@example.com",
+						adminContact: `mailto:${env.PUSH_CONTACT_EMAIL}`,
 						options: {
-							ttl: 23 * 60 * 60
+							ttl: PUSH_TTL
 						}
 					}
 				});
@@ -162,7 +159,7 @@ export default {
 					console.log("Notification sent");
 				}
 				else {
-					console.log(response)
+					console.log("Failure in pushing a message: ", response)
 					console.log(await response.json())
 				}
 

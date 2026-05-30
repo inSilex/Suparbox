@@ -1,4 +1,5 @@
 import type { ArboxLesson } from '../api/arbox'
+import type { AlarmRequest } from '@shared/alarm'
 
 const ALARM_WORKER_URL = import.meta.env.VITE_ALARM_WORKER_URL || ''
 
@@ -22,11 +23,13 @@ export async function setupAlarm(lesson: ArboxLesson, membershipUserId: number, 
     membership_user_id: membershipUserId,
   })
 
+  const body: AlarmRequest = { alarm_time: alarmTime, subscription_json: subJson, booking_json: bookingJson }
+
   try {
     const res = await fetch(ALARM_WORKER_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ alarm_time: alarmTime, subscription_json: subJson, booking_json: bookingJson }),
+      body: JSON.stringify(body),
     })
     if (!res.ok) return { success: false }
     const data = await res.json()

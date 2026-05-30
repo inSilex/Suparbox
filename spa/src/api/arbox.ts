@@ -47,12 +47,6 @@ export type ArboxClientConfig = {
     setTokens?: (tokens: ArboxTokens | null) => Promise<void>
 }
 
-export type ArboxApiError = {
-    status: number
-    url: string
-    bodyText?: string
-}
-
 function normalizeBaseUrl(baseUrl?: string) {
     const raw = baseUrl?.trim()
     if (!raw) return 'https://apiappv2.arboxapp.com'
