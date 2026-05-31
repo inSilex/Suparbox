@@ -407,32 +407,23 @@ export function WeeklySchedulePage(props: {
                 const booked = typeof l.user_booked === 'number' && l.user_booked > 0
                 const onStandby = typeof l.user_in_standby === 'number' && l.user_in_standby > 0
                 const standbyPos = typeof l.stand_by_position === 'number' ? l.stand_by_position : null
+                const regDisabled = !isRegistrationEnabled(l)
 
                 return (
-                  <div key={`${l.id}-${l.time}-${l.date}`} className={`${weeklyScheduleStyles.selectedLesson} ${past ? weeklyScheduleStyles.selectedLessonPast : ''} ${booked ? weeklyScheduleStyles.selectedLessonBooked : ''} ${highlightedLessonIds.has(l.id) ? weeklyScheduleStyles.lessonHighlight : ''}`}>
-                    <div className={weeklyScheduleStyles.selectedLessonInfo}>
-                      <div className={weeklyScheduleStyles.selectedLessonTime}>{formatTime(l.time) || '—'}</div >
+                  <div key={`${l.id}-${l.time}-${l.date}`} className={`${weeklyScheduleStyles.selectedLesson} ${past ? weeklyScheduleStyles.selectedLessonPast : ''} ${booked ? weeklyScheduleStyles.selectedLessonBooked : ''} ${highlightedLessonIds.has(l.id) ? weeklyScheduleStyles.lessonHighlight : ''} ${regDisabled ? weeklyScheduleStyles.selectedLessonDisabled : ''}`}>
+                    <div className={`${weeklyScheduleStyles.selectedLessonInfo} ${regDisabled ? weeklyScheduleStyles.lessonInfoDisabled : ''}`}>
+                      <div className={weeklyScheduleStyles.selectedLessonTime} style={regDisabled ? { color: '#5c5d60' } : undefined}>{formatTime(l.time) || '—'}</div >
                       <div className={weeklyScheduleStyles.selectedLessonDetails}>
-                        <div className={weeklyScheduleStyles.selectedLessonInstructor}>{boxLabel(l)}</div >
-                        <div className={weeklyScheduleStyles.selectedLessonInstructorName}>{coachFullName(l)}</div >
-                        <div className={weeklyScheduleStyles.selectedLessonBookings}>{bookingsLabel(l)}{friendIds.size > 0 && l.booked_users && l.booked_users.length > 0 ? (
+                        <div className={weeklyScheduleStyles.selectedLessonInstructor} style={regDisabled ? { color: '#858689' } : undefined}>{boxLabel(l)}</div >
+                        <div className={weeklyScheduleStyles.selectedLessonInstructorName} style={regDisabled ? { color: '#5c5d60' } : undefined}>{coachFullName(l)}</div >
+                        <div className={weeklyScheduleStyles.selectedLessonBookings} style={regDisabled ? { color: '#5c5d60' } : undefined}>{bookingsLabel(l)}{friendIds.size > 0 && l.booked_users && l.booked_users.length > 0 ? (
                           <span className={weeklyScheduleStyles.friendAvatarsInline}><FriendAvatars bookedUsers={l.booked_users} friendIds={friendIds} /></span>
                         ) : null}</div>
-                        {waitlistLabel(l) && <div className={weeklyScheduleStyles.selectedLessonWaitlist}>{waitlistLabel(l)}</div >}
+                        {waitlistLabel(l) && <div className={weeklyScheduleStyles.selectedLessonWaitlist} style={regDisabled ? { color: '#5c5d60' } : undefined}>{waitlistLabel(l)}</div >}
                       </div >
                     </div >
                     {!past && (
                       <div className={weeklyScheduleStyles.selectedLessonActions}>
-                        <button
-                          className={`${componentStyles.btn} ${weeklyScheduleStyles.autoSignupBtnMobile} ${props.autoSignupSet?.has(l.id) ? weeklyScheduleStyles.autoSignupBtnActive : ''}`}
-                          title={props.autoSignupSet?.has(l.id) ? 'Remove from auto signup' : 'Add to auto signup'}
-                          onClick={(e) => { e.stopPropagation(); props.onAutoSignupToggle?.(l) }}
-                        >
-                          <svg width="16" height="16" viewBox="0 0 24 24" fill={props.autoSignupSet?.has(l.id) ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2">
-                            <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2z"/>
-                            <polyline points="9 12 11 14 15 10"/>
-                          </svg>
-                        </button>
                         <LessonActions
                           lesson={l}
                           booked={booked}
@@ -446,6 +437,9 @@ export function WeeklySchedulePage(props: {
                           busy={actionBusy[l.id]}
                           hasFriends={!!(friends && friends.length > 0)}
                           friendIds={friendIds}
+                          isRegistrationDisabled={regDisabled}
+                          isInAutoSignup={props.autoSignupSet?.has(l.id)}
+                          onToggleAutoSignup={() => props.onAutoSignupToggle?.(l)}
                         />
                       </div >
                     )}
@@ -503,57 +497,48 @@ function LessonRow(props: {
 
   return (
     <div className={`${weeklyScheduleStyles.lessonRow} ${isPast ? weeklyScheduleStyles.lessonRowPast : ''} ${booked ? weeklyScheduleStyles.lessonRowBooked : ''} ${onStandby ? weeklyScheduleStyles.lessonRowStandby : ''} ${props.isHighlighted ? weeklyScheduleStyles.lessonHighlight : ''} ${isRegistrationDisabled ? weeklyScheduleStyles.lessonRowDisabled : ''}`}>
-      <div className={weeklyScheduleStyles.lessonInfo}>
-        <div className={weeklyScheduleStyles.lessonTime}>{formatTime(props.lesson.time) || '—'}</div >
-       <div className={weeklyScheduleStyles.lessonClub}>{props.boxLabel}</div >
-       <div className={weeklyScheduleStyles.lessonInstructorName}>{props.coachName}</div >
-         <div className={weeklyScheduleStyles.lessonBookings}>
-          {onStandby && standbyPos !== null ? (
-            <>Waiting... #{standbyPos}{friendIds.size > 0 && props.lesson.booked_users && props.lesson.booked_users.length > 0 ? (
-              <span className={weeklyScheduleStyles.friendAvatarsInline}><FriendAvatars bookedUsers={props.lesson.booked_users} friendIds={friendIds} /></span>
-            ) : null}</>
-          ) : (
-            <>
-              {props.bookingsLabel}{friendIds.size > 0 && props.lesson.booked_users && props.lesson.booked_users.length > 0 ? (
-                <span className={weeklyScheduleStyles.friendAvatarsInline}><FriendAvatars bookedUsers={props.lesson.booked_users} friendIds={friendIds} /></span>
-              ) : null}
-            </>
-          )}
-        </div >
+      <div className={`${weeklyScheduleStyles.lessonInfo} ${isRegistrationDisabled ? weeklyScheduleStyles.lessonInfoDisabled : ''}`}>
+        <div className={weeklyScheduleStyles.lessonTime} style={isRegistrationDisabled ? { color: '#5c5d60' } : undefined}>{formatTime(props.lesson.time) || '—'}</div >
+       <div className={weeklyScheduleStyles.lessonClub} style={isRegistrationDisabled ? { color: '#858689' } : undefined}>{props.boxLabel}</div >
+       <div className={weeklyScheduleStyles.lessonInstructorName} style={isRegistrationDisabled ? { color: '#5c5d60' } : undefined}>{props.coachName}</div >
+          <div className={weeklyScheduleStyles.lessonBookings} style={isRegistrationDisabled ? { color: '#5c5d60' } : undefined}>
+           {onStandby && standbyPos !== null ? (
+             <>Waiting... #{standbyPos}{friendIds.size > 0 && props.lesson.booked_users && props.lesson.booked_users.length > 0 ? (
+               <span className={weeklyScheduleStyles.friendAvatarsInline}><FriendAvatars bookedUsers={props.lesson.booked_users} friendIds={friendIds} /></span>
+             ) : null}</>
+           ) : (
+             <>
+               {props.bookingsLabel}{friendIds.size > 0 && props.lesson.booked_users && props.lesson.booked_users.length > 0 ? (
+                 <span className={weeklyScheduleStyles.friendAvatarsInline}><FriendAvatars bookedUsers={props.lesson.booked_users} friendIds={friendIds} /></span>
+               ) : null}
+             </>
+           )}
+         </div >
         {waitlistLabel && (
-          <div className={weeklyScheduleStyles.lessonWaitlist}>{waitlistLabel}</div>
+          <div className={weeklyScheduleStyles.lessonWaitlist} style={isRegistrationDisabled ? { color: '#5c5d60' } : undefined}>{waitlistLabel}</div>
         )}
-       </div >
-       {!isPast && props.onToggleAutoSignup && (
-         <button
-           className={`${componentStyles.btn} ${weeklyScheduleStyles.autoSignupBtn} ${props.isInAutoSignup ? weeklyScheduleStyles.autoSignupBtnActive : ''}`}
-           title={props.isInAutoSignup ? 'Remove from auto signup' : 'Add to auto signup'}
-           onClick={(e) => { e.stopPropagation(); props.onToggleAutoSignup?.() }}
-         >
-           <svg width="14" height="14" viewBox="0 0 24 24" fill={props.isInAutoSignup ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2">
-             <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2z"/>
-             <polyline points="9 12 11 14 15 10"/>
-           </svg>
-         </button>
-       )}
-       {!isPast && (
-         <div className={weeklyScheduleStyles.lessonActions}>
-           <LessonActions
-             lesson={props.lesson}
-             booked={booked}
-             onStandby={onStandby}
-             standbyPos={standbyPos}
-             onOpenInvite={onOpenInvite}
-             onSubscribe={props.onSubscribe}
-             onUnsubscribe={props.onUnsubscribe}
-             onJoinStandby={props.onJoinStandby}
-             onLeaveStandby={props.onLeaveStandby}
-             busy={busy}
-             hasFriends={hasFriends}
-             friendIds={friendIds}
-           />
-         </div>
-       )}
+        </div >
+        {!isPast && (
+          <div className={weeklyScheduleStyles.lessonActions}>
+            <LessonActions
+              lesson={props.lesson}
+              booked={booked}
+              onStandby={onStandby}
+              standbyPos={standbyPos}
+              onOpenInvite={onOpenInvite}
+              onSubscribe={props.onSubscribe}
+              onUnsubscribe={props.onUnsubscribe}
+              onJoinStandby={props.onJoinStandby}
+              onLeaveStandby={props.onLeaveStandby}
+              busy={busy}
+              hasFriends={hasFriends}
+              friendIds={friendIds}
+              isRegistrationDisabled={isRegistrationDisabled}
+              isInAutoSignup={props.isInAutoSignup}
+              onToggleAutoSignup={props.onToggleAutoSignup}
+            />
+          </div>
+        )}
     </div >
   )
 }
@@ -573,20 +558,22 @@ function LessonActions(props: {
   hasFriends: boolean
   friendIds: Set<number>
   isRegistrationDisabled?: boolean
+  isInAutoSignup?: boolean
+  onToggleAutoSignup?: () => void
 }) {
-  const { booked, onStandby, standbyPos, busy, hasFriends, isRegistrationDisabled } = props
+  const { booked, onStandby, standbyPos, busy, hasFriends, isRegistrationDisabled, isInAutoSignup, onToggleAutoSignup } = props
 
   return (
     <div className={weeklyScheduleStyles.lessonActionsRow}>
       {booked ? (
         <>
           {hasFriends && (
-            <button className={`${componentStyles.btn} ${weeklyScheduleStyles.btnMobile} ${componentStyles.btnInvite}`} disabled={!!busy} onClick={(e) => { e.stopPropagation(); props.onOpenInvite() }}>
+            <button className={`${componentStyles.btn} ${weeklyScheduleStyles.btnMobile} ${componentStyles.btnInvite} ${isRegistrationDisabled ? weeklyScheduleStyles.disabledBtn : ''}`} disabled={!!busy} onClick={(e) => { e.stopPropagation(); props.onOpenInvite() }}>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg>
               <span >Invite</span >
             </button>
           )}
-          <button className={`${componentStyles.btn} ${weeklyScheduleStyles.btnMobile} ${componentStyles.btnUnsubscribe}`} disabled={busy === 'unsubbing'} onClick={(e) => { e.stopPropagation(); props.onUnsubscribe() }}>
+          <button className={`${componentStyles.btn} ${weeklyScheduleStyles.btnMobile} ${componentStyles.btnUnsubscribe} ${isRegistrationDisabled ? weeklyScheduleStyles.disabledBtn : ''}`} disabled={busy === 'unsubbing'} onClick={(e) => { e.stopPropagation(); props.onUnsubscribe() }}>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
             <span >{busy === 'unsubbing' ? 'Leaving…' : (
               <>
@@ -596,24 +583,33 @@ function LessonActions(props: {
           </button>
         </>
       ) : onStandby ? (
-        <button className={`${componentStyles.btn} ${weeklyScheduleStyles.btnMobile} ${componentStyles.btnWaitlist}`} disabled={busy === 'leaving'} onClick={(e) => { e.stopPropagation(); props.onLeaveStandby() }}>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10"/><polyline points="9 12 11 14 15 10"/></svg>
-          <span >{busy === 'leaving' ? 'Leaving…' : (
-            <>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10"/><polyline points="9 12 11 14 15 10"/></svg>
-              <span >Waitlist{standbyPos !== null ? ` #${standbyPos}` : ''}</span >
-            </>
-          )}</span >
+        <button className={`${componentStyles.btn} ${weeklyScheduleStyles.btnMobile} ${componentStyles.btnWaitlist} ${isRegistrationDisabled ? weeklyScheduleStyles.disabledBtn : ''}`} disabled={busy === 'leaving'} onClick={(e) => { e.stopPropagation(); props.onLeaveStandby() }}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          <span >{busy === 'leaving' ? 'Leaving…' : (onStandby ? 'Pending' : `Waitlist${standbyPos !== null ? ` #${standbyPos}` : ''}`)}</span >
         </button>
       ) : props.lesson.free !== undefined && typeof props.lesson.free === 'number' && (props.lesson.free as number) > 0 ? (
-        <button className={`${componentStyles.btn} ${weeklyScheduleStyles.btnMobile} ${componentStyles.btnJoin}`} disabled={busy === 'subbing' || isRegistrationDisabled} onClick={(e) => { e.stopPropagation(); props.onSubscribe() }}>
+        <button className={`${componentStyles.btn} ${weeklyScheduleStyles.btnMobile} ${componentStyles.btnJoin} ${isRegistrationDisabled ? weeklyScheduleStyles.disabledBtn : ''}`} disabled={busy === 'subbing' || isRegistrationDisabled} onClick={(e) => { e.stopPropagation(); props.onSubscribe() }}>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
           <span >{busy === 'subbing' ? 'Joining…' : isRegistrationDisabled ? 'Locked' : 'Join'}</span >
         </button>
       ) : (
-        <button className={`${componentStyles.btn} ${weeklyScheduleStyles.btnMobile} ${componentStyles.btnWaitlistJoin}`} disabled={busy === 'joining' || isRegistrationDisabled} onClick={(e) => { e.stopPropagation(); props.onJoinStandby() }}>
+        <button className={`${componentStyles.btn} ${weeklyScheduleStyles.btnMobile} ${componentStyles.btnWaitlistJoin} ${isRegistrationDisabled ? weeklyScheduleStyles.disabledBtn : ''}`} disabled={busy === 'joining' || isRegistrationDisabled} onClick={(e) => { e.stopPropagation(); props.onJoinStandby() }}>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
           <span >{busy === 'joining' ? 'Joining…' : isRegistrationDisabled ? 'Locked' : 'Waitlist'}</span >
+        </button>
+      )}
+      {isRegistrationDisabled && onToggleAutoSignup && (
+        <button className={`${componentStyles.btn} ${weeklyScheduleStyles.btnMobile} ${weeklyScheduleStyles.btnAutoSignup} ${isInAutoSignup ? weeklyScheduleStyles.btnAutoSignupActive : ''}`} onClick={(e) => { e.stopPropagation(); onToggleAutoSignup() }}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill={isInAutoSignup ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2">
+            <rect x="3" y="8" width="18" height="12" rx="2"/>
+            <circle cx="9" cy="14" r="1.5" fill="currentColor"/>
+            <circle cx="15" cy="14" r="1.5" fill="currentColor"/>
+            <line x1="9" y1="8" x2="9" y2="4"/>
+            <line x1="15" y1="8" x2="15" y2="4"/>
+            <circle cx="9" cy="3" r="1"/>
+            <circle cx="15" cy="3" r="1"/>
+          </svg>
+          <span >{isInAutoSignup ? 'Auto' : 'Auto'}</span >
         </button>
       )}
     </div >

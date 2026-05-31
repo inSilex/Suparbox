@@ -7,10 +7,11 @@ export function AnnouncementBanner(props: {
   seenIds: number[]
   onDismissNews: (id: number) => void
   onAcceptInvite: (inv: ArboxScheduleInvitation) => void
+  onJoinStandbyInvite: (inv: ArboxScheduleInvitation) => void
   onDismissInvite: (inv: ArboxScheduleInvitation) => void
   inviteBusy: Set<number>
 }) {
-  const { messages, invitations, seenIds, onDismissNews, onAcceptInvite, onDismissInvite, inviteBusy } = props
+  const { messages, invitations, seenIds, onDismissNews, onAcceptInvite, onJoinStandbyInvite, onDismissInvite, inviteBusy } = props
 
   const unseenNews = messages.filter(m => !seenIds.includes(m.id))
 
@@ -30,19 +31,32 @@ export function AnnouncementBanner(props: {
         const timeStr = sched?.time?.slice(0, 5) ?? ''
         const isBusy = inviteBusy.has(inv.id)
 
+        const isFull = sched?.free === 0
+        const onStandby = typeof sched?.user_in_standby === 'number' && sched.user_in_standby > 0
         return (
           <div key={`inv-${inv.id}`} className={`${styles.announcementItem} ${styles.announcementInvite}`}>
             <span className={styles.announcementText}>
               <b>{inviter?.full_name_shorten || 'A friend'}</b> invited you to a session ({dateStr} {timeStr})
             </span >
             <div className={styles.announcementActions}>
-              <button 
-                className={`${styles.announcementBtn} ${styles.announcementBtnAccept}`} 
-                onClick={() => onAcceptInvite(inv)}
-                disabled={isBusy}
-              >
-                {isBusy ? '...' : 'Accept'}
-              </button>
+              {!isFull ? (
+                <button 
+                  className={`${styles.announcementBtn} ${styles.announcementBtnAccept}`} 
+                  onClick={() => onAcceptInvite(inv)}
+                  disabled={isBusy}
+                >
+                  {isBusy ? '...' : 'Accept'}
+                </button>
+              ) : (
+                <button 
+                  className={`${styles.announcementBtn} ${styles.announcementBtnAccept}`} 
+                  style={{ background: onStandby ? '#f59e0b' : '#3b82f6', color: '#111' }}
+                  onClick={() => onJoinStandbyInvite(inv)}
+                  disabled={isBusy}
+                >
+                  {isBusy ? '...' : (onStandby ? 'Pending' : 'Waitlist')}
+                </button>
+              )}
               <button 
                 className={`${styles.announcementBtn} ${styles.announcementBtnDismiss}`} 
                 onClick={() => onDismissInvite(inv)}

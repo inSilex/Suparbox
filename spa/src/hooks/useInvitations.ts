@@ -51,6 +51,22 @@ export function useInvitations(client: ArboxClient | null, membershipUserId: num
     }
   }, [client, membershipUserId, markInviteBusy, markInviteNotBusy, onError])
 
+  const onJoinStandbyInvite = useCallback(async (inv: ArboxScheduleInvitation) => {
+    if (!client || !membershipUserId || !inv.schedule_id) return
+    markInviteBusy(inv.id)
+    try {
+      await client.joinStandby({
+        schedule_id: inv.schedule_id,
+        membership_user_id: membershipUserId,
+      })
+      setScheduleInvitations(prev => prev.filter(i => i.id !== inv.id))
+    } catch (e) {
+      onError?.(parseError(e))
+    } finally {
+      markInviteNotBusy(inv.id)
+    }
+  }, [client, membershipUserId, markInviteBusy, markInviteNotBusy, onError])
+
   const onDismissInvite = useCallback(async (inv: ArboxScheduleInvitation) => {
     if (!client) return
     markInviteBusy(inv.id)
@@ -72,6 +88,7 @@ export function useInvitations(client: ArboxClient | null, membershipUserId: num
     markInviteNotBusy,
     setInvitations,
     onAcceptInvite,
+    onJoinStandbyInvite,
     onDismissInvite
   }
 }

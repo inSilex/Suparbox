@@ -526,6 +526,7 @@ function AppInner() {
               seenIds={feed.seenIds}
               onDismissNews={feed.onDismissNews}
               onAcceptInvite={invitations.onAcceptInvite}
+              onJoinStandbyInvite={invitations.onJoinStandbyInvite}
               onDismissInvite={invitations.onDismissInvite}
               inviteBusy={invitations.inviteBusy}
               friends={profile?.friend_connection ?? undefined}

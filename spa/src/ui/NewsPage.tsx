@@ -9,12 +9,13 @@ export function NewsPage(props: {
   seenIds: number[]
   onDismissNews: (id: number) => void
   onAcceptInvite: (inv: ArboxScheduleInvitation) => void
+  onJoinStandbyInvite: (inv: ArboxScheduleInvitation) => void
   onDismissInvite: (inv: ArboxScheduleInvitation) => void
   inviteBusy: Set<number>
   friends?: ArboxFriendConnection[]
   currentUserId?: number
 }) {
-  const { messages, invitations, seenIds, onDismissNews, onAcceptInvite, onDismissInvite, inviteBusy, friends = [], currentUserId } = props
+  const { messages, invitations, seenIds, onDismissNews, onAcceptInvite, onJoinStandbyInvite, onDismissInvite, inviteBusy, friends = [], currentUserId } = props
 
   const unseenNews = messages.filter(m => !seenIds.includes(m.id))
 
@@ -61,6 +62,8 @@ export function NewsPage(props: {
         const regLabel = bookingsLabel(sched)
         const waitLabel = waitlistLabel(sched)
 
+        const isFull = sched?.free === 0
+        const onStandby = typeof sched?.user_in_standby === 'number' && sched.user_in_standby > 0
         return (
           <div key={`inv-${inv.id}`} className={`${bookingsStyles.bookingCard} ${bookingsStyles.announcementInvite}`}>
             <div className={bookingsStyles.bookingMain}>
@@ -74,9 +77,6 @@ export function NewsPage(props: {
                   {inviter?.full_name_shorten && <>Invited by {inviter.full_name_shorten}</>}
                   {sched?.coach?.full_name && <> with {sched.coach.full_name}</>}
                 </div>
-                {sched?.locations_box?.location && (
-                  <div className={bookingsStyles.bookingLocation}>{sched.locations_box.location}</div>
-                )}
                 {(regLabel || waitLabel) && (
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 4 }}>
                     <div style={{ fontSize: 12, color: 'var(--accent)' }}>
@@ -88,14 +88,26 @@ export function NewsPage(props: {
               </div>
             </div>
             <div className={bookingsStyles.bookingActions}>
-              <button
-                className={`${componentStyles.btn} ${bookingsStyles.bookingActionBtn} ${componentStyles.btnInvite}`}
-                onClick={() => onAcceptInvite(inv)}
-                disabled={isBusy}
-              >
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><polyline points="6 12 10 16 18 8"/></svg>
-                Accept
-              </button>
+              {!isFull ? (
+                <button
+                  className={`${componentStyles.btn} ${bookingsStyles.bookingActionBtn} ${componentStyles.btnInvite}`}
+                  onClick={() => onAcceptInvite(inv)}
+                  disabled={isBusy}
+                >
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><polyline points="6 12 10 16 18 8"/></svg>
+                  Accept
+                </button>
+              ) : (
+                <button
+                  className={`${componentStyles.btn} ${bookingsStyles.bookingActionBtn}`}
+                  style={{ background: onStandby ? '#f59e0b' : '#3b82f6', color: '#fff' }}
+                  onClick={() => onJoinStandbyInvite(inv)}
+                  disabled={isBusy}
+                >
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                  {onStandby ? 'Pending' : 'Waitlist'}
+                </button>
+              )}
               <button
                 className={`${componentStyles.btn} ${bookingsStyles.bookingActionBtn} ${componentStyles.btnUnsubscribe}`}
                 onClick={() => onDismissInvite(inv)}

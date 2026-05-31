@@ -100,8 +100,17 @@
   border-style: dashed;
 }
 .lessonRowDisabled {
-  opacity: 0.5;
-  filter: grayscale(1);
+  background: #191a1f;
+}
+
+.selectedLessonDisabled {
+  background: #191a1f;
+}
+
+.disabledBtn {
+  background: #59595c !important;
+  color: #8b8b8e !important;
+  border-color: transparent !important;
 }
 .lessonHighlight {
   box-shadow: 0 0 0 2px var(--accent);
@@ -150,9 +159,7 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  width: 82px;
-  min-width: 82px;
-  max-width: 82px;
+  width: 92px;
   align-items: center;
   justify-content: center;
 }
@@ -379,50 +386,24 @@
   width: 100%;
 }
 
-/* Lesson Action Buttons */
 .lessonActionsRow {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 8px;
   width: 100%;
 }
 
-/* Auto Signup Toggle Button */
-.autoSignupBtn,
-.autoSignupBtnMobile {
-  background: none;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 6px;
-  cursor: pointer;
-  color: var(--text);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: all 0.15s ease;
-}
-
-.autoSignupBtn {
-  width: 32px;
-  height: 32px;
-  flex-shrink: 0;
-}
-
-.autoSignupBtnMobile {
-  width: 48px;
-  height: 48px;
-  margin-bottom: 4px;
-}
-
-.autoSignupBtn:hover,
-.autoSignupBtnMobile:hover {
-  border-color: var(--accent);
+.btnAutoSignup {
+  background: rgba(170, 59, 255, 0.1);
   color: var(--accent);
 }
 
-.autoSignupBtnActive,
-.autoSignupBtnActive:hover {
+.btnAutoSignup:hover:not(:disabled) {
   background: var(--accent);
-  border-color: var(--accent);
+  color: #fff;
+}
+
+.btnAutoSignupActive {
+  background: var(--accent);
   color: #fff;
 }
