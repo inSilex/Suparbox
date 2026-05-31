@@ -1,99 +1,136 @@
 # Project Structure: Suparbox
 
-Suparbox is a web-based client for the Arbox scheduling service, allowing users to view weekly schedules, manage bookings, and sync classes with Google Calendar.
+Suparbox is a web-based client for the Arbox scheduling service, allowing users to view weekly schedules, manage bookings, sync classes with Google Calendar, and automatically register for classes via push notifications.
 
 ## Tech Stack
+
 - **Frontend**: React (v19), TypeScript, Vite (rolldown)
 - **Styling**: CSS Modules (`*.module.css`)
-- **API**: Custom fetch-based client for Arbox and Google Calendar
-- **Persistence**: IndexedDB (sync mappings, tokens), localStorage (auth tokens, seen messages)
+- **Persistence**: IndexedDB (sync mappings, tokens, auto-signup data), localStorage (auth tokens, seen messages)
+- **Service Worker**: Native SW for push notifications and background auto-signup
+- **Cloud Worker**: Cloudflare Workers + D1 database for alarm scheduling and Web Push delivery
 
 ---
 
 ## Directory Overview
 
-### 1. `src/` (Core Web Application)
-The main source code for the frontend application.
+### 1. `spa/` — Main Web Application
 
-#### `api/`
-Handles communication with external services.
-- `arbox.ts`: Comprehensive API client for Arbox. Includes type definitions for profiles, memberships, lessons, bookings, and feed items.
-- `googleCalendar.ts`: Client for interacting with the Google Calendar API (events, calendars).
-- `pkce.ts`: Utility for Proof Key for Code Exchange (PKCE) authentication flow.
+The React frontend application built with Vite.
 
-#### `assets/`
-Static assets like images and SVGs used in the UI.
-- `vite.svg`, `typescript.svg`, `hero.png`.
+#### `src/api/`
+API clients for external services.
+- `arbox.ts`: Full Arbox API client — profiles, memberships, lessons, bookings, feed items. Includes type definitions and PKCE-based authentication.
+- `googleCalendar.ts`: Google Calendar API client (events, calendars).
+- `types.ts`: Shared TypeScript types across the app.
 
-#### `hooks/`
+#### `src/hooks/`
 Custom React hooks for shared logic.
-- `useAuth.ts`: Authentication state management, profile/membership/location fetching, boot sequence with retry logic.
-- `useBookings.ts`: Logic for fetching and managing user classes/bookings.
-- `useFeed.ts`: Logic for fetching news feed items (box messages).
-- `useInvitations.ts`: Logic for accepting/dismissing schedule invitations from friends.
-- `useSync.ts`: Google Calendar OAuth flow, sync status management, per-lesson sync/unsync operations.
+- `useAuth.ts`: Authentication state management — profile/membership/location fetching with boot sequence and retry logic.
+- `useBookings.ts`: Fetching and managing user classes/bookings; sync status tracking.
+- `useFeed.ts`: Fetching news feed items (box messages).
+- `useInvitations.ts`: Accepting/dismissing friend schedule invitations.
+- `useSync.ts`: Google Calendar OAuth flow, sync/unsync per lesson, auto-sync on launch toggle.
+- `useAlarms.ts`: Setting up and deleting push notification alarms for auto-signup lessons.
 
-#### `services/`
-Contains business logic and state persistence that sits between the API and UI.
-- `calendarSyncService.ts`: Reconciles Arbox lessons with Google Calendar events — creates, updates, and deletes calendar entries.
-- `syncStorage.ts`: IndexedDB-based management of sync mappings (Arbox lesson ID → Google event ID), Google OAuth tokens, calendar IDs, and cancelled lesson tracking.
+#### `src/lib/`
+Utility libraries.
+- `calendarEvents.ts`: Helpers for generating Google Calendar event payloads from Arbox lessons.
+- `googleAuth.ts`: Google OAuth 2.0 PKCE flow utilities.
+- `tokenRefresh.ts`: Refreshing expired Google access tokens using refresh tokens.
 
-#### `styles/`
-Modular CSS files used throughout the application.
-- `global.css`: Global CSS variables, dark mode support, base typography.
-- `layout.module.css`: Topbar, navigation buttons, dropdowns, profile display.
-- `components.module.css`: Reusable button variants (join, leave, waitlist, invite, subscribe), card styles, input fields, error boxes, spinners.
-- `weekly_schedule.module.css`: Desktop week grid, day columns, lesson rows, friend avatars, mobile day picker and selected-day card.
-- `bookings.module.css`: Bookings page layout, booking cards, sync section controls, status indicators.
-- `announcement.module.css`: Announcement banner with invitations and news items.
-- `tabs.module.css`: Tab bar styling for schedule/bookings navigation.
-- `modal.module.css`: Friend invite modal and sync error modal overlays.
-- `loading.module.css`: Full-screen loading overlay with progress bar and branding.
+#### `src/services/`
+Business logic and state persistence layer between API and UI.
+- `calendarSyncService.ts`: Reconciles Arbox lessons with Google Calendar — creates new events, updates existing ones, deletes past lesson events. Respects cancelled/explicitly unsynced lessons.
+- `calendarSyncUtils.ts`: Low-level Google Calendar event CRUD operations.
+- `syncStorage.ts`: IndexedDB-based management of sync mappings (Arbox lesson ID → Google event ID), Google OAuth tokens, calendar IDs, auto-signup lessons, alarm UUIDs, and auto-signup attempt results. Includes cleanup of expired entries.
+- `dbConfig.ts`: IndexedDB schema configuration — database name, version, store names.
 
-#### `ui/`
-The React presentation layer.
-- `App.tsx`: The root component. Wraps the app in an ErrorProvider context, manages global state (user profile, memberships, tokens), and handles main routing/tab switching.
-- `WeeklySchedulePage.tsx`: Primary interface for viewing and interacting with the weekly class schedule. Desktop grid view and mobile day-picker view with swipe support. Includes subscribe/unsubscribe, join/leave standby, and friend invite flows with context-aware error handling.
-- `BookingsPage.tsx`: Displays current and past bookings with Google Calendar sync controls (connect, disconnect, manual sync, sync-on-launch toggle). Shows unsubscribe errors with context-specific messages.
-- `LoginPage.tsx`: Arbox authentication with MFA code flow, password mode fallback, and rate-limit backoff UI.
-- `MenuBar.tsx`: Top navigation bar with membership/location dropdowns and logout button.
-- `AppTabBar.tsx`: Sticky tab bar below the MenuBar for switching between Schedule and Bookings tabs.
-- `AnnouncementBanner.tsx`: Horizontal banner showing friend schedule invitations and club news messages at a glance.
-- `ErrorDisplay.tsx`: Simple error message component used on the login page for startup errors.
-- `AppErrorDisplay.tsx`: Context-aware error display system using React Context. Provides `useAppError()` hook for components to report errors, and `AppErrorDisplay` component that renders dismissible notifications with context labels (e.g., `[Join "Yoga"]`). Includes `createErrorHandler()` utility for consistent API error parsing across the app.
-- `FriendInviteModal.tsx`: Modal for inviting friends to booked sessions, rendered via React Portal.
-- `SyncErrorModal.tsx`: Modal displayed when Google Calendar sync fails, showing lesson details and raw error.
+#### `src/ui/`
+React presentation layer components.
+- `App.tsx`: Root component — manages tab navigation (Schedule, Bookings, Auto-Signup, News), orchestrates all hooks, handles auto-sync on launch, push notification subscription for alarms, and BroadcastChannel communication with the service worker.
+- `WeeklySchedulePage.tsx`: Weekly class schedule grid (desktop) / day picker (mobile). Subscribe/unsubscribe, join/leave standby, toggle auto-signup per lesson.
+- `BookingsPage.tsx`: Current and past bookings with Google Calendar sync controls — connect/disconnect, manual sync, sync-on-launch toggle, per-lesson sync status.
+- `AutoSignupPage.tsx`: Lists lessons selected for automatic booking; remove entries.
+- `LoginPage.tsx`: Arbox authentication with MFA code flow, password mode fallback, rate-limit backoff UI.
+- `NewsPage.tsx`: Club news messages and friend invitations with accept/dismiss actions.
+- `AnnouncementBanner.tsx`: Horizontal banner showing friend schedule invitations and club news.
+- `FriendInviteModal.tsx`: Modal for inviting friends to booked sessions (via React Portal).
+- `SyncErrorModal.tsx`: Modal displayed when Google Calendar sync fails, showing lesson details and error message.
+- `AutoSignupResultModal.tsx`: Displays auto-signup attempt results (success/failure) from the service worker.
+- `AppErrorDisplay.tsx`: Context-aware error system using React Context — `useAppError()` hook for components to report errors with context labels; dismissible notifications in page header.
 - `LoadingOverlay.tsx`: Full-screen loading indicator with progress bar and step labels during boot.
-- `WeekUtils.ts`: Date helpers for week calculations (start of week, add days, ISO date keys).
-- `storage.ts`: localStorage utilities for auth tokens, login lockout state, and seen message IDs.
+- `MenuBar.tsx` / `AppTabBar.tsx`: Navigation components (membership/location dropdowns, tab switching).
+- `Footer.tsx`: App footer with PWA install prompt.
 
-#### `main.tsx`
-The entry point of the application — renders `<App />` into the `#root` DOM node.
+#### `src/sw.ts` — Service Worker
+Handles push events for background auto-signup:
+1. Receives push notification when alarm time arrives.
+2. Fetches auto-signup lessons from IndexedDB matching the alarm time.
+3. Subscribes each user to their lesson via the Arbox API (background, no browser tab needed).
+4. On success: removes lesson from auto-signup list, syncs to Google Calendar if enabled, shows push notification ("Auto-signed up!").
+5. On failure: records attempt result, shows push notification with error details.
+6. `notificationclick` handler opens/focuses the app at the relevant schedule page.
 
-### 2. `public/`
-Static assets served directly (e.g., `logo.png`, `logo.ico`). The index HTML also loads Google's GSI client script for OAuth.
+#### `src/main.tsx`
+Entry point — renders `<App />` into the `#root` DOM node and registers the service worker.
+
+### 2. `spa/public/`
+Static assets served directly (`logo.png`, `logo.ico`). The index HTML loads Google's GSI client script for OAuth.
+
+### 3. `worker/` — Cloudflare Worker
+
+Handles alarm scheduling and Web Push notification delivery.
+
+#### `src/index.ts`
+- **POST** `/`: Creates a pending alarm entry in D1 database with rounded alarm time (15-minute intervals). Validates alarm is within 14 days.
+- **GET** `/`: Fetches all pending alarms ordered by alarm time.
+- **DELETE** `/?uuid=...`: Deletes a specific alarm by UUID.
+- **Scheduled trigger**: Runs periodically, queries alarms where `alarm_time <= now`, sends Web Push notifications via @pushforge/builder, then deletes processed alarms from D1.
+
+### 4. `shared/` — Shared Types
+
+Shared TypeScript interfaces between the SPA and Cloudflare Worker.
+- `alarm.ts`: `AlarmRequest` interface (alarm_time, subscription_json, booking_json).
 
 ---
 
 ## Key Workflows
 
-1. **Authentication**: `LoginPage.tsx` handles login via MFA or password mode using the Arbox API (`arbox.ts`) and PKCE flow. Tokens are persisted in localStorage via `storage.ts`. Rate-limit backoff prevents brute-force attempts.
-2. **Boot Sequence**: `useAuth.ts` loads tokens, fetches profile/memberships/locations, retrieves feed data (news + invitations), and sets up the app shell. A 5-second fallback timeout ensures the UI never gets stuck loading. Startup errors are displayed via `ErrorDisplay.tsx`.
-3. **Schedule Viewing**: `WeeklySchedulePage.tsx` fetches lessons for the current week via `arbox.ts`, filters by membership visibility, and renders a desktop grid or mobile day view. Users can subscribe, join standby, leave, or invite friends — all with context-aware error handling.
-4. **Calendar Sync**: `useSync.ts` orchestrates Google OAuth 2.0 PKCE flow. Once connected, `calendarSyncService.ts` reconciles Arbox lessons with Google Calendar events via `googleCalendar.ts`, storing mappings in IndexedDB through `syncStorage.ts`. Past lesson events are automatically deleted.
-5. **Invitations**: Friend schedule invitations arrive through the feed API and are displayed in `AnnouncementBanner.tsx` and on the feed page. Users can accept (subscribing them to the lesson) or dismiss them via `useInvitations.ts`.
+### Authentication & Boot Sequence
+1. `LoginPage.tsx` handles login via MFA or password mode using Arbox API (`api/arbox.ts`) with PKCE flow. Tokens are persisted in IndexedDB and localStorage. Rate-limit backoff prevents brute-force attempts.
+2. `useAuth.ts` loads tokens on mount, fetches profile/memberships/locations, retrieves feed data (news + invitations). A 5-second fallback timeout ensures the UI never gets stuck loading.
+
+### Google Calendar Sync
+1. User connects Google Calendar via OAuth 2.0 PKCE flow (`hooks/useSync.ts`).
+2. On launch (if auto-sync enabled), `calendarSyncService.ts` reconciles Arbox lessons with Google Calendar events — creates new events for future lessons, updates existing ones, deletes past lesson events.
+3. Mappings are stored in IndexedDB via `syncStorage.ts`. Cancelled or explicitly unsynced lessons are skipped on subsequent syncs. Expired entries are cleaned up automatically.
+
+### Auto Registration (Auto-Signup)
+1. User taps the auto-signup icon on a lesson from the weekly schedule (`WeeklySchedulePage.tsx`).
+2. The app requests push notification permission and subscribes to Web Push via `pushManager`.
+3. A push alarm is created via the Cloudflare Worker API (`hooks/useAlarms.ts`) — alarm time is calculated based on the lesson's `enable_registration_time` setting, rounded to 15-minute intervals.
+4. When the alarm fires, the Cloudflare Worker triggers a Web Push notification. The service worker (`sw.ts`) receives the push event and:
+   - Fetches auto-signup lessons from IndexedDB matching the alarm time.
+   - Subscribes each user to their lesson via the Arbox API (runs in background).
+   - On success: removes lesson from auto-signup list, syncs to Google Calendar if enabled, shows push notification ("Auto-signed up!").
+   - On failure: records attempt result, shows push notification with error details.
+5. Results are communicated back to the SPA via BroadcastChannel and IndexedDB — displayed in `AutoSignupResultModal.tsx`.
+
+### Friend Invitations
+Friend schedule invitations arrive through the feed API and are displayed in `AnnouncementBanner.tsx` and on the News page. Users can accept (subscribing them to the lesson) or dismiss them via `useInvitations.ts`.
+
+---
 
 ## Error Handling System
 
-The app uses a React Context-based error system (`AppErrorDisplay.tsx`) that provides context-aware, user-friendly messages for all Arbox backend communication errors:
+The app uses a React Context-based error system (`ui/AppErrorDisplay.tsx`) that provides context-aware, user-friendly messages for all Arbox backend communication errors:
 
 - **`ErrorProvider`**: Wraps the app and manages global error state.
 - **`useAppError()`**: Hook that components call to report errors with an optional context label (e.g., `showError('Failed', 'Join "Yoga"')`).
 - **`AppErrorDisplay`**: Renders dismissible error notifications with context labels in the page header.
 
 ### Error Message Logic
-
-When an API call fails, the system parses the response and displays appropriate messages:
 
 | Condition | User-Facing Message |
 |-----------|-------------------|
@@ -103,4 +140,4 @@ When an API call fails, the system parses the response and displays appropriate 
 | Backend `messageToUser` string | The message directly |
 | Other API error body | Parsed from response or generic fallback |
 
-This applies to all user actions: subscribing/unsubscribing, joining/leaving waitlists, Google Calendar sync, and friend invitations. Each error is tagged with a context label (e.g., `[Join "Yoga"]`, `Leave "Kickboxing"`) so users know which action triggered the error.
+This applies to all user actions: subscribing/unsubscribing, joining/leaving waitlists, Google Calendar sync, auto-signup, and friend invitations. Each error is tagged with a context label (e.g., `[Join "Yoga"]`, `Leave "Kickboxing"`) so users know which action triggered the error.

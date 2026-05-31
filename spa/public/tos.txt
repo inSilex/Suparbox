@@ -6,3 +6,5 @@ This application ("Suparbox") is provided as-is without any warranty or guarante
 
 Privacy: This app does not collect, store, or transmit any personal data beyond what is necessary to communicate with the Arbox platform API (authentication tokens and calendar sync data). No analytics, no tracking cookies, no third-party services. The only data handled are your Arbox login credentials and Google Calendar OAuth tokens, which are stored locally on your device using IndexedDB and localStorage.
 
+The only external communication beyond the Arbox API is with our Cloudflare Worker, which delivers Web Push notifications to wake the service worker for auto-signup. The only data transmitted to this worker is an anonymous timestamp used solely to schedule the notification — no personal identifiers, credentials, or usage data are sent.
+
