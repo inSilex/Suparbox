@@ -8,7 +8,7 @@ if ('serviceWorker' in navigator) {
         console.log('[app] checking for service worker support...')
         
         try {
-            const swUrl = '/src/sw.ts'
+            const swUrl = '/sw.js'
             console.log('[app] attempting to register service worker at:', swUrl)
 
             const registration = await navigator.serviceWorker.register(swUrl, {

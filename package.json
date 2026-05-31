@@ -8,8 +8,8 @@
     "dev": "concurrently \"npm run dev:worker\" \"npm run dev:spa\"",
     "dev:spa": "npm run dev --workspace=spa",
     "dev:worker": "npm run dev --workspace=worker",
-    "build": "npm --filter spa build",
-    "deploy": "npm build && npm --filter worker deploy"
+    "build": "npm run --workspace spa build",
+    "deploy": "npm run build && npm run --workspace worker deploy"
   },
   "devDependencies": {
     "concurrently": "^10.0.0"

@@ -17,4 +17,20 @@ export default defineConfig({
       Buffer.from(process.env.VITE_GOOGLE_CLIENT_SECRET || '').toString('base64')
     ),
   },
+  build: {
+    rollupOptions: {
+      input: {
+        main: 'index.html',
+        sw: 'src/sw.ts',
+      },
+      output: {
+        entryFileNames(chunk) {
+          if (chunk.name === 'sw') {
+            return 'sw.js'
+          }
+          return 'assets/[name]-[hash].js'
+        },
+      },
+    },
+  },
 })
