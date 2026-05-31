@@ -2,14 +2,12 @@ import tabBarStyles from '../styles/tabs.module.css'
 import type { ArboxLesson } from '../api/arbox'
 
 interface AppTabBarProps {
-  activeTab: 'schedule' | 'bookings' | 'auto-signup' | 'news'
-  setActiveTab: (tab: 'schedule' | 'bookings' | 'auto-signup' | 'news') => void
+  activeTab: 'schedule' | 'bookings' | 'news'
+  setActiveTab: (tab: 'schedule' | 'bookings' | 'news') => void
   userClassesLoaded: boolean
   boxesId: number | null
   fetchUserClasses: (id: number) => Promise<ArboxLesson[]>
-  syncBusy?: boolean
   syncCompleteAt?: number | null
-  autoSignupCount?: number
   newsUnreadCount?: number
   inviteCount?: number
 }
@@ -20,9 +18,7 @@ export function AppTabBar({
   userClassesLoaded, 
   boxesId, 
   fetchUserClasses,
-  syncBusy,
   syncCompleteAt,
-  autoSignupCount,
   newsUnreadCount,
   inviteCount
 }: AppTabBarProps) {
@@ -49,15 +45,6 @@ export function AppTabBar({
           Bookings
         </button>
         <button
-          className={`${tabBarStyles.tabBtn} ${activeTab === 'auto-signup' ? tabBarStyles.tabBtnActive : ''}`}
-          onClick={() => setActiveTab('auto-signup')}
-        >
-          Auto Signup{autoSignupCount !== undefined && autoSignupCount > 0 ? (
-            <span style={{ marginLeft: 4, fontSize: 11, opacity: 0.7 }}>{autoSignupCount}</span>
-          ) : null}
-        </button>
-
-        <button
           className={`${tabBarStyles.tabBtn} ${activeTab === 'news' ? tabBarStyles.tabBtnActive : ''} ${newsUnreadCount ? tabBarStyles.tabBtnHasUnread : ''}`}
           onClick={() => setActiveTab('news')}
         >
@@ -69,17 +56,7 @@ export function AppTabBar({
         </button>
 
         <div className={tabBarStyles.syncActions}>
-          {syncBusy && (
-            <>
-              <span className={tabBarStyles.syncLabel}>Syncing</span>
-              <div className={tabBarStyles.syncIcon}>
-                <svg className={tabBarStyles.spinner} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <path d="M21 12a9 9 0 11-6.219-8.56"/>
-                </svg>
-              </div>
-            </>
-          )}
-          {showCheck && !syncBusy && (
+          {showCheck && (
             <>
               <span className={`${tabBarStyles.syncLabel} ${tabBarStyles.fadeOut}`} style={{ color: '#22c55e' }}>Synced</span>
               <div className={`${tabBarStyles.syncIcon} ${tabBarStyles.fadeOut}`}>

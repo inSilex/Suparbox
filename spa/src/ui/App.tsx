@@ -17,7 +17,6 @@ import type { ArboxLesson } from '../api/arbox'
 import { useAppError, AppErrorDisplay } from './AppErrorDisplay'
 import { ErrorProvider } from './AppErrorDisplay'
 import { Footer } from './Footer'
-import { AutoSignupPage } from './AutoSignupPage'
 import { setupAlarm, deleteAlarm } from '../hooks/useAlarms'
 import { deleteAutoSignupLesson, getAlarmUuid, deleteAlarmUuid, saveAlarmUuid, saveAutoSignupLesson, getAutoSignupAttempts, getAutoSignupLessons, getDb, type AutoSignupEntry, type AutoSignupAttempt } from '../services/syncStorage'
 import { AutoSignupResultModal } from './AutoSignupResultModal'
@@ -88,7 +87,7 @@ function AppInner() {
     boxesId, refreshShellData, onLogout,
   } = auth
 
-  const [activeTab, setActiveTab] = useState<'schedule' | 'bookings' | 'auto-signup' | 'news'>('schedule')
+  const [activeTab, setActiveTab] = useState<'schedule' | 'bookings' | 'news'>('schedule')
   const [scheduleLoading, setScheduleLoading] = useState(true)
   const [syncError, setSyncError] = useState<{ message: string; lesson: ArboxLesson | null }>({ message: '', lesson: null })
   const [syncCompleteAt, setSyncCompleteAt] = useState<number | null>(null)
@@ -428,9 +427,7 @@ function AppInner() {
             userClassesLoaded={bookings.userClassesLoaded}
             boxesId={boxesId}
             fetchUserClasses={async (id) => bookings.fetchUserClasses(id)}
-            syncBusy={sync.syncBusy}
             syncCompleteAt={syncCompleteAt}
-            autoSignupCount={autoSignupIds.size || undefined}
             newsUnreadCount={feed.unreadCount}
             inviteCount={invitations.scheduleInvitations.length || undefined}
           />
@@ -512,11 +509,9 @@ function AppInner() {
               friends={profile?.friend_connection ?? undefined}
               currentUserId={profile?.id}
               onInviteFriend={async () => {}}
+              autoSignupLessons={Array.from(autoSignupLessons.values())}
+              onRemoveAutoSignup={(id) => { const l = autoSignupLessons.get(id); if (l) handleAutoSignupToggle(l.lesson) }}
             />
-          </div>
-
-          <div className={activeTab === 'auto-signup' ? '' : layoutStyles.hiddenTab}>
-            <AutoSignupPage lessons={Array.from(autoSignupLessons.values()) as any} onRemoveAutoSignup={(id) => { const l = autoSignupLessons.get(id); if (l) handleAutoSignupToggle(l.lesson) }} />
           </div>
 
           <div className={activeTab === 'news' ? '' : layoutStyles.hiddenTab}>
