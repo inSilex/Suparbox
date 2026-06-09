@@ -20,6 +20,7 @@ import { Footer } from './Footer'
 import { setupAlarm, deleteAlarm } from '../hooks/useAlarms'
 import { deleteAutoSignupLesson, getAlarmUuid, deleteAlarmUuid, saveAlarmUuid, saveAutoSignupLesson, getAutoSignupAttempts, getAutoSignupLessons, getDb, type AutoSignupEntry, type AutoSignupAttempt } from '../services/syncStorage'
 import { AutoSignupResultModal } from './AutoSignupResultModal'
+import { getFilterLocationId, saveFilterLocationId } from './storage'
 
 function useInstallPrompt() {
   const [prompt, setPrompt] = useState<BeforeInstallPromptEvent | null>(null)
@@ -94,6 +95,46 @@ function AppInner() {
   const [scheduleKey, setScheduleKey] = useState(0)
   const [autoSignupLessons, setAutoSignupLessons] = useState<Map<number, AutoSignupEntry>>(new Map())
   const [pendingAutoSignupAttempts, setPendingAutoSignupAttempts] = useState<AutoSignupAttempt[]>([])
+  const [availableLocations, setAvailableLocations] = useState<[number, string][]>([])
+  const [filterLocationId, setFilterLocationId] = useState<number | null>(() => getFilterLocationId())
+  const autoSelectedRef = useRef(false)
+
+  const handleFilterLocationChange = useCallback((id: number) => {
+    saveFilterLocationId(id === 0 ? null : id)
+    setFilterLocationId(id === 0 ? null : id)
+    setScheduleKey(k => k + 1)
+  }, [])
+
+  const handleLessonsReady = useCallback((lessons: ArboxLesson[]) => {
+    if (autoSelectedRef.current) return
+    autoSelectedRef.current = true
+
+    const saved = getFilterLocationId()
+    if (saved) {
+      const valid = lessons.some(l => l.locations_box?.id === saved)
+      if (valid) return
+    }
+
+    const counts = new Map<number, number>()
+    for (const l of lessons) {
+      if (l.locations_box?.id) {
+        counts.set(l.locations_box.id, (counts.get(l.locations_box.id) || 0) + 1)
+      }
+    }
+    if (counts.size > 0) {
+      let bestId = 0, bestCount = 0
+      for (const [id, count] of counts) {
+        if (count > bestCount) {
+          bestCount = count
+          bestId = id
+        }
+      }
+      if (bestId > 0) {
+        saveFilterLocationId(bestId)
+        setFilterLocationId(bestId)
+      }
+    }
+  }, [])
 
   useEffect(() => {
     let cancelled = false
@@ -419,6 +460,10 @@ function AppInner() {
             locations={locations}
             selectedLocationId={selectedLocationId}
             onLocationChange={setSelectedLocationId}
+            filterLocations={availableLocations}
+            selectedFilterLocationId={filterLocationId}
+            onFilterLocationChange={handleFilterLocationChange}
+            activeTab={activeTab}
           />
 
           <AppTabBar 
@@ -456,10 +501,14 @@ function AppInner() {
               currentUserId={profile?.id}
               onInviteFriend={async () => {}}
               onDataReady={onScheduleDataReady}
+              onLessonsReady={handleLessonsReady}
               onAction={handleActionOnLesson}
               scheduleKey={scheduleKey}
               autoSignupSet={autoSignupIds}
               onAutoSignupToggle={handleAutoSignupToggle}
+              selectedLocationId={selectedLocationId}
+              filterLocationId={filterLocationId}
+              onAvailableLocations={(locs) => setAvailableLocations(locs)}
             />
           </div>
 

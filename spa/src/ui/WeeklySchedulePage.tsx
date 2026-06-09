@@ -28,6 +28,9 @@ export function WeeklySchedulePage(props: {
   scheduleKey?: number
   autoSignupSet?: Set<number>
   onAutoSignupToggle?: (lesson: ArboxLesson) => void
+  selectedLocationId?: number | null
+  filterLocationId?: number | null
+  onAvailableLocations?: (locations: [number, string][]) => void
 }) {
   const {
     client, boxesId, scheduleKey, onInviteFriend,
@@ -63,6 +66,20 @@ export function WeeklySchedulePage(props: {
   const initialLoadDoneRef = useRef(false)
   // Single shared invite modal state — survives re-renders
   const [inviteLesson, setInviteLesson] = useState<ArboxLesson | null>(null)
+
+  const availableLocations = useMemo(() => {
+    const map = new Map<number, string>()
+    for (const l of lessons) {
+      if (l.locations_box?.id && l.locations_box?.location) {
+        map.set(l.locations_box.id, l.locations_box.location)
+      }
+    }
+    return [...map.entries()].sort((a, b) => a[1].localeCompare(b[1]))
+  }, [lessons])
+
+  useEffect(() => {
+    props.onAvailableLocations?.(availableLocations)
+  }, [availableLocations, props.onAvailableLocations])
 
   const weekDays = useMemo(() => {
     const start = startOfWeekLocal(weekAnchor)
@@ -208,9 +225,14 @@ export function WeeklySchedulePage(props: {
     const map: Record<string, ArboxLesson[]> = {}
     for (const l of lessons) {
       const isActive = !l.status || l.status === 'active'
-      const showInApp =
-        l.series?.membership_types?.some((mt) => mt?.show_in_app === 1 || mt?.show_in_app === true) ?? false
-      if (!isActive || !showInApp) continue
+      if (!isActive) continue
+
+      const locFilter = props.filterLocationId ?? null
+      if (locFilter !== null && locFilter !== undefined) {
+        const lessonLocId = l.locations_box?.id ?? null
+        if (lessonLocId !== locFilter) continue
+      }
+
       const key = l.date
       if (!key) continue
       if (!map[key]) map[key] = []
@@ -220,7 +242,7 @@ export function WeeklySchedulePage(props: {
       map[key].sort((a, b) => (a.time ?? '').localeCompare(b.time ?? ''))
     }
     return map
-  }, [lessons])
+  }, [lessons, props.filterLocationId])
 
   const selectedLessons = lessonsByDay[selectedDayKey] ?? []
   const weekStart = weekDays[0]?.date
@@ -351,7 +373,7 @@ export function WeeklySchedulePage(props: {
                 </div >
               </div >
               <div className={weeklyScheduleStyles.dayLessons}>
-                {dayLessons.slice(0, 20).map((l) => (
+                {dayLessons.map((l) => (
                   <LessonRow
                     key={`${l.id}-${l.time}-${l.date}`}
                     lesson={l}
@@ -374,7 +396,6 @@ export function WeeklySchedulePage(props: {
                     onToggleAutoSignup={() => props.onAutoSignupToggle?.(l)}
                   />
                 ))}
-                {dayLessons.length > 20 ? <div className={`${componentStyles.muted} ${componentStyles.small}`}>Showing first 20</div > : null}
               </div >
             </div >
           )

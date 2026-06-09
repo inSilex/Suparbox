@@ -49,9 +49,8 @@ Business logic and state persistence layer between API and UI.
 #### `src/ui/`
 React presentation layer components.
 - `App.tsx`: Root component — manages tab navigation (Schedule, Bookings, Auto-Signup, News), orchestrates all hooks, handles auto-sync on launch, push notification subscription for alarms, and BroadcastChannel communication with the service worker.
-- `WeeklySchedulePage.tsx`: Weekly class schedule grid (desktop) / day picker (mobile). Subscribe/unsubscribe, join/leave standby, toggle auto-signup per lesson.
+- `WeeklySchedulePage.tsx`: Weekly class schedule grid (desktop) / day picker (mobile). Filter lessons by location using a dropdown in the top bar that extracts available locations from lesson data; subscribe/unsubscribe, join/leave standby, toggle auto-signup per lesson.
 - `BookingsPage.tsx`: Current and past bookings with Google Calendar sync controls — connect/disconnect, manual sync, sync-on-launch toggle, per-lesson sync status.
-- `AutoSignupPage.tsx`: Lists lessons selected for automatic booking; remove entries.
 - `LoginPage.tsx`: Arbox authentication with MFA code flow, password mode fallback, rate-limit backoff UI.
 - `NewsPage.tsx`: Club news messages and friend invitations with accept/dismiss actions.
 - `AnnouncementBanner.tsx`: Horizontal banner showing friend schedule invitations and club news.

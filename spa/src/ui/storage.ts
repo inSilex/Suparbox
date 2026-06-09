@@ -74,3 +74,28 @@ export function saveSeenMessages(ids: number[]) {
     console.warn('[storage] Failed to save seen messages:', e)
   }
 }
+
+const FILTER_LOCATION_KEY = 'suparbox.filterLocationId'
+
+export function getFilterLocationId(): number | null {
+  try {
+    const raw = localStorage.getItem(FILTER_LOCATION_KEY)
+    if (!raw || raw === 'all') return null
+    const parsed = parseInt(raw, 10)
+    return isNaN(parsed) ? null : parsed
+  } catch {
+    return null
+  }
+}
+
+export function saveFilterLocationId(id: number | null) {
+  try {
+    if (id === null) {
+      localStorage.removeItem(FILTER_LOCATION_KEY)
+    } else {
+      localStorage.setItem(FILTER_LOCATION_KEY, String(id))
+    }
+  } catch (e) {
+    console.warn('[storage] Failed to save filter location:', e)
+  }
+}
