@@ -200,6 +200,16 @@
   background: var(--border);
 }
 
+.navBtn.disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+.navBtn.disabled:hover {
+  background: var(--social-bg);
+}
+
 .navBtnLabel {
   max-width: 300px;
   overflow: hidden;
@@ -249,6 +259,16 @@
 
 .dropdownItem:hover {
   background: var(--social-bg);
+}
+
+.dropdownItem.disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+.dropdownItem.disabled:hover {
+  background: none;
 }
 
 .dropdownItem.active {
