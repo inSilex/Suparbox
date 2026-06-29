@@ -437,10 +437,10 @@ export function WeeklySchedulePage(props: {
                       <div className={weeklyScheduleStyles.selectedLessonDetails}>
                         <div className={weeklyScheduleStyles.selectedLessonInstructor} style={regDisabled ? { color: '#858689' } : undefined}>{boxLabel(l)}</div >
                         <div className={weeklyScheduleStyles.selectedLessonInstructorName} style={regDisabled ? { color: '#5c5d60' } : undefined}>{coachFullName(l)}</div >
-                        <div className={weeklyScheduleStyles.selectedLessonBookings} style={regDisabled ? { color: '#5c5d60' } : undefined}>{bookingsLabel(l)}{friendIds.size > 0 && l.booked_users && l.booked_users.length > 0 ? (
+                        <div className={weeklyScheduleStyles.selectedLessonBookings} style={regDisabled ? { color: '#5c5d60' } : undefined}>{bookingsLabel(l)} {friendIds.size > 0 && l.booked_users && l.booked_users.length > 0 ? (
                           <span className={weeklyScheduleStyles.friendAvatarsInline}><FriendAvatars bookedUsers={l.booked_users} friendIds={friendIds} /></span>
                         ) : null}</div>
-                        {waitlistLabel(l) && <div className={weeklyScheduleStyles.selectedLessonWaitlist} style={regDisabled ? { color: '#5c5d60' } : undefined}>{waitlistLabel(l)}</div >}
+                        {waitlistLabel(l) && <div className={weeklyScheduleStyles.selectedLessonWaitlist} style={regDisabled ? { color: '#5c5d60' } : undefined}>{waitlistLabel(l)}{onStandby && standbyPos !== null ? (<>, you're #{standbyPos}</>) : null}</div >}
                       </div >
                     </div >
                     {!past && (
@@ -524,7 +524,7 @@ function LessonRow(props: {
        <div className={weeklyScheduleStyles.lessonInstructorName} style={isRegistrationDisabled ? { color: '#5c5d60' } : undefined}>{props.coachName}</div >
           <div className={weeklyScheduleStyles.lessonBookings} style={isRegistrationDisabled ? { color: '#5c5d60' } : undefined}>
            {onStandby && standbyPos !== null ? (
-             <>Waiting... #{standbyPos}{friendIds.size > 0 && props.lesson.booked_users && props.lesson.booked_users.length > 0 ? (
+             <>Waitlist position #{standbyPos}{friendIds.size > 0 && props.lesson.booked_users && props.lesson.booked_users.length > 0 ? (
                <span className={weeklyScheduleStyles.friendAvatarsInline}><FriendAvatars bookedUsers={props.lesson.booked_users} friendIds={friendIds} /></span>
              ) : null}</>
            ) : (
