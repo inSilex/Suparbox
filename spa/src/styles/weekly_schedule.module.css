@@ -103,10 +103,6 @@
   background: #191a1f;
 }
 
-.selectedLessonDisabled {
-  background: #191a1f;
-}
-
 .disabledBtn {
   background: #59595c !important;
   color: #8b8b8e !important;
@@ -139,9 +135,6 @@
   align-items: center;
 }
 
-.friendAvatarsInline {
-  margin-left: 6px;
-}
 .lessonWaitlist {
   font-size: 10px;
   color: var(--text);
@@ -292,10 +285,6 @@
 /* Selected Day Card */
 .selectedDayCard {
   margin: 8px;
-  padding: 12px;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: 12px;
 }
 
 .selectedDayTitle {
@@ -309,8 +298,68 @@
   gap: 12px;
 }
 
+/* Mobile lesson card layout — time column on left, details stacked */
+.mobileCardList .mobileCard {
+  padding: 12px;
+}
+
+.mobileCardList .mobileCardInfo {
+  flex: 1;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+}
+
+.mobileCardList .mobileCardTimeCol {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 56px;
+  flex-shrink: 0;
+}
+
+.mobileCardList .mobileCardTime {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-h);
+}
+
+.mobileCardList .mobileCardDetails {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.mobileCardList .mobileCardClub {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-h);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mobileCardList .mobileCardInstructorName {
+  font-size: 13px;
+  color: var(--text);
+}
+
+/* Shared info section styles — used by LessonInfoSection in both contexts */
+.lessonBookings {
+  font-size: 12px;
+  color: var(--accent);
+}
+
+.lessonWaitlist {
+  font-size: 11px;
+  color: var(--text);
+  opacity: 0.8;
+}
+
 .selectedLesson {
-  background: var(--bg);
   border: 1px solid var(--border);
   padding: 12px;
   border-radius: 8px;
@@ -320,17 +369,10 @@
   gap: 12px;
 }
 
-.selectedLessonPast {
-  opacity: 0.6;
-}
 .selectedLessonBooked {
   border-color: var(--accent);
   background: color-mix(in srgb, var(--accent) 5%, transparent);
 }
-.selectedLessonHighlight {
-  box-shadow: 0 0 0 2px var(--accent);
-}
-
 .selectedLessonInfo {
   flex: 1;
   display: flex;
@@ -406,4 +448,18 @@
 .btnAutoSignupActive {
   background: var(--accent);
   color: #fff;
+}
+
+/* Disabled text modifiers */
+.disabledText {
+  color: #5c5d60;
+}
+
+.disabledTextStrong {
+  color: #858689;
+}
+
+.disabledText .disabledText,
+.disabledTextStrong .disabledText {
+  color: inherit;
 }
