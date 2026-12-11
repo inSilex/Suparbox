@@ -20,6 +20,7 @@ export function useAuth() {
 
   const client = useMemo<ArboxClient>(() => {
     return createArboxClient({
+      baseUrl: import.meta.env.VITE_ARBOX_BASE_URL,
       getTokens: () => tokensRef.current,
       setTokens: async (t) => {
         setTokens(t)

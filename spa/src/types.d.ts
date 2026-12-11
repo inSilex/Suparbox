@@ -8,6 +8,8 @@ interface BeforeInstallPromptEvent extends Event {
 
 interface ImportMetaEnv {
   VITE_ALARM_WORKER_URL?: string
+  /** Override the Arbox API base URL — point this at the local mock server for development. */
+  VITE_ARBOX_BASE_URL?: string
 }
 
 interface Window {

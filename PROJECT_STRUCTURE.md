@@ -87,7 +87,11 @@ Handles alarm scheduling and Web Push notification delivery.
 - **DELETE** `/?uuid=...`: Deletes a specific alarm by UUID.
 - **Scheduled trigger**: Runs periodically, queries alarms where `alarm_time <= now`, sends Web Push notifications via @pushforge/builder, then deletes processed alarms from D1.
 
-### 4. `shared/` — Shared Types
+### 4. `mock-server/` — Mock Arbox Server (dev only)
+
+Zero-dependency Node HTTP server that mimics the Arbox API v2 endpoints used by the SPA, backed by placebo data (profile, memberships, locations, ~4 weeks of generated lessons, feed with news + a friend invitation). Bookings, standby, invites, and feed dismissal mutate in-memory state. Start with `npm run dev:mock`, or `npm run dev:mock-app` to run it alongside the SPA (which is preconfigured via `VITE_ARBOX_BASE_URL` in `spa/.env`). See `mock-server/README.md`.
+
+### 5. `shared/` — Shared Types
 
 Shared TypeScript interfaces between the SPA and Cloudflare Worker.
 - `alarm.ts`: `AlarmRequest` interface (alarm_time, subscription_json, booking_json).

@@ -1,0 +1,323 @@
+// Placebo dataset for the Suparbox mock Arbox server.
+// All data is generated relative to "today" so the schedule always looks fresh.
+
+const TIMEZONE = 'Asia/Jerusalem'
+
+const COACHES = {
+  1: { id: 1, first_name: 'Dan', last_name: 'Levi' },
+  2: { id: 2, first_name: 'Roie', last_name: 'Sharon' },
+  3: { id: 3, first_name: 'Ana', last_name: 'Popov' },
+  4: { id: 4, first_name: 'Yarden', last_name: 'Mizrahi' },
+  5: { id: 5, first_name: 'Omar', last_name: 'Haddad' },
+}
+
+const LOCATIONS = [
+  { id: 1, name: 'Suparbox Downtown', address: '12 Allenby St.', city: 'Tel Aviv', country: 'IL', phone: '+972-3-5555555', email: 'downtown@suparbox.mock', website: null, cloudinary_image: null, external_url_id: null },
+  { id: 2, name: 'Suparbox North', address: '48 HaYarkon Blvd.', city: 'Haifa', country: 'IL', phone: '+972-4-5555555', email: 'north@suparbox.mock', website: null, cloudinary_image: null, external_url_id: null },
+]
+
+const MEMBERSHIPS = [
+  {
+    id: 7001, user_fk: 42, box_fk: 1, active: 1, mt_type: 'unlimited', start: null, end: null,
+    membership_types: { id: 1, name: 'Unlimited', type: 'unlimited', show_in_app: 1 },
+  },
+  {
+    id: 7002, user_fk: 42, box_fk: 1, active: 0, mt_type: 'classes', start: null, end: null,
+    membership_types: { id: 2, name: '10 Classes', type: 'packages', show_in_app: 1 },
+  },
+]
+
+const FRIENDS = [
+  { id: 77, first_name: 'Ori', last_name: 'Levi', full_name: 'Ori Levi', full_name_shorten: 'Ori L.', last_name_shorten: 'Levi', image: null, is_user: true, users_boxes_active: [{ box_fk: 1, box: { id: 1, name: 'Suparbox' } }] },
+  { id: 78, first_name: 'Tamar', last_name: 'Avrahami', full_name: 'Tamar Avrahami', full_name_shorten: 'Tamar A.', last_name_shorten: 'Avrahami', image: null, is_user: true, users_boxes_active: [{ box_fk: 1, box: { id: 1, name: 'Suparbox' } }] },
+]
+
+const SELF_USER = {
+  id: 42,
+  email: 'demo@suparbox.mock',
+  first_name: 'Maya',
+  last_name: 'Cohen',
+  language: 'en',
+  image: null,
+  is_user: true,
+  full_name: 'Maya Cohen',
+  full_name_shorten: 'Maya C.',
+  last_name_shorten: 'Cohen',
+}
+
+// Weekly templates keyed by JS getDay() (0 = Sunday). [start, durationMin, category, coachId, locationId, maxUsers]
+const TEMPLATES = {
+  0: [ // Sunday
+    ['09:00', 60, 'Open Mat Jiu-Jitsu', 3, 1, 20],
+    ['18:00', 60, 'Boxing', 2, 1, 12],
+    ['19:15', 45, 'Strength & Conditioning', 1, 2, 14],
+  ],
+  1: [ // Monday
+    ['06:30', 60, 'Kickboxing', 4, 1, 12],
+    ['18:00', 60, 'Boxing', 2, 1, 12],
+    ['19:30', 60, 'Jiu-Jitsu — Gi', 3, 2, 18],
+  ],
+  2: [ // Tuesday
+    ['07:00', 45, 'Strength & Conditioning', 1, 2, 14],
+    ['17:30', 60, 'Muay Thai', 5, 1, 12],
+    ['19:00', 60, 'Boxing', 2, 1, 12],
+  ],
+  3: [ // Wednesday
+    ['06:30', 60, 'Kickboxing', 4, 1, 12],
+    ['18:00', 60, 'Boxing', 2, 1, 12],
+    ['19:30', 60, 'Jiu-Jitsu — No-Gi', 3, 2, 18],
+  ],
+  4: [ // Thursday
+    ['07:00', 45, 'Strength & Conditioning', 1, 2, 14],
+    ['17:30', 60, 'Muay Thai', 5, 1, 12],
+    ['19:00', 60, 'Boxing', 2, 1, 12],
+  ],
+  5: [ // Friday
+    ['08:00', 60, 'Boxing Fundamentals', 2, 1, 12],
+    ['09:15', 60, 'Open Mat Jiu-Jitsu', 3, 1, 20],
+  ],
+  6: [], // Saturday
+}
+
+const BOOKED_USER_POOL = [
+  'Ariel Kaplan', 'Nofar Ben-David', 'Liam Levi', 'Shira Friedman', 'Idan Cohen',
+  'Maayan Peretz', 'Eitan Shapiro', 'Jessa Mizrahi', 'Tom Azulay', 'Rina Biton',
+]
+
+function pad(n) { return String(n).padStart(2, '0') }
+
+export function toDateString(d) {
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+
+function addDays(base, days) {
+  const d = new Date(base)
+  d.setDate(d.getDate() + days)
+  return d
+}
+
+// Deterministic small hash so "random" values are stable across requests
+function seeded(id, mod) {
+  let h = 2166136261
+  for (const ch of String(id)) {
+    h ^= ch.charCodeAt(0)
+    h = Math.imul(h, 16777619)
+  }
+  return Math.abs(h) % mod
+}
+
+/**
+ * Builds ~4 weeks of lessons starting from Monday of the current week.
+ * Returns a Map keyed by lesson id.
+ */
+export function buildLessons(now = new Date()) {
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  const monday = addDays(today, -((today.getDay() + 6) % 7)) // current week's Monday
+
+  const lessons = new Map()
+
+  for (let dayIndex = 0; dayIndex < 28; dayIndex++) {
+    const date = addDays(monday, dayIndex)
+    const dateStr = toDateString(date)
+    const dayOfWeek = date.getDay()
+    const templates = TEMPLATES[dayOfWeek] ?? []
+
+    templates.forEach(([time, duration, category, coachId, locationId, maxUsers], idx) => {
+      const id = (dayIndex + 1) * 1000 + idx + 1
+      const coach = COACHES[coachId]
+      const [hh, mm] = time.split(':').map(Number)
+      const endDate = new Date(date)
+      endDate.setHours(hh, mm + duration, 0, 0)
+      const endTime = `${pad(endDate.getHours())}:${pad(endDate.getMinutes())}`
+      const past = date < today
+
+      let registered = 3 + seeded(id, Math.max(1, maxUsers - 3))
+      if (registered > maxUsers) registered = maxUsers
+
+      const bookedCount = Math.min(registered, 4)
+      const booked_users = []
+      for (let i = 0; i < bookedCount; i++) {
+        const name = BOOKED_USER_POOL[(id + i * 7) % BOOKED_USER_POOL.length]
+        const [first, last] = name.split(' ')
+        booked_users.push({ id: 5000 + ((id + i) % 900), first_name: first, last_name: last, full_name: name, image: null, is_user: true })
+      }
+
+      lessons.set(id, {
+        id,
+        date: dateStr,
+        time, // real API returns "HH:mm"
+        end_time: endTime,
+        date_time: { date: `${dateStr} ${time}:00`, timezone: TIMEZONE },
+        day_of_week: dayOfWeek,
+        coach_fk: coachId,
+        second_coach_fk: null,
+        box_fk: 1,
+        locations_box_fk: locationId,
+        max_users: maxUsers,
+        has_spots: 1,
+        enable_registration_time: 24, // hours before class when registration opens
+        status: 'active', // real API value; the SPA hides lessons whose status is not 'active'
+        past: past ? 1 : 0,
+        user_booked: 0,
+        user_in_standby: 0,
+        stand_by_position: null,
+        schedule_user_id: null,
+        registered,
+        free: Math.max(0, maxUsers - registered),
+        booked_users,
+        schedule_stand_by: [],
+        coach: { id: coach.id, full_name: `${coach.first_name} ${coach.last_name}`, first_name: coach.first_name, last_name: coach.last_name },
+        second_coach: null,
+        box_categories: { name: category },
+        locations_box: { id: locationId, location: locationId === 1 ? 'Downtown' : 'North' },
+        series: {
+          membership_types: [
+            { id: 1, name: 'Unlimited', type: 'unlimited', show_in_app: 1 },
+            { id: 2, name: '10 Classes', type: 'packages', show_in_app: 1 },
+          ],
+        },
+      })
+    })
+  }
+
+  applyInitialUserState(lessons, today)
+  return lessons
+}
+
+// Pre-book one upcoming lesson per day, and put the user on standby for a full lesson.
+function applyInitialUserState(lessons, today) {
+  const todayStr = toDateString(today)
+
+  // Book the middle lesson of each future day that has one
+  const byDate = new Map()
+  for (const lesson of lessons.values()) {
+    if (!byDate.has(lesson.date)) byDate.set(lesson.date, [])
+    byDate.get(lesson.date).push(lesson)
+  }
+  for (const [dateStr, dayLessons] of byDate) {
+    if (dateStr < todayStr) continue
+    const target = dayLessons[Math.min(1, dayLessons.length - 1)]
+    if (!target) continue
+    target.user_booked = 1
+    target.schedule_user_id = 500000 + target.id
+    target.registered = Math.min(target.max_users, target.registered + 1)
+    target.free = Math.max(0, target.max_users - target.registered)
+  }
+
+  // Force one lesson a couple of days out to be full, and put the user on standby for it
+  const fullDate = toDateString(addDays(today, 2))
+  const fullLesson = (byDate.get(fullDate) ?? [])[0]
+  if (fullLesson) {
+    fullLesson.registered = fullLesson.max_users
+    fullLesson.free = 0
+    fullLesson.user_in_standby = 1
+    fullLesson.stand_by_position = 2
+    fullLesson.schedule_stand_by = [{ id: 600000 + fullLesson.id, first_name: 'Maya', last_name: 'Cohen' }]
+  }
+}
+
+export function buildProfile() {
+  return {
+    id: SELF_USER.id,
+    email: SELF_USER.email,
+    first_name: SELF_USER.first_name,
+    last_name: SELF_USER.last_name,
+    language: 'en',
+    image: null,
+    phone: '+972-50-1234567',
+    gender: 'female',
+    birthday: '1994-06-15',
+    last_login: new Date().toISOString(),
+    time_format_preferred: '24',
+    boxes: [1],
+    locations: [1, 2],
+    activeLocationsBox: [1, 2],
+    friend_connection: [
+      {
+        id: 9001, users_id: SELF_USER.id, friend_users_id: FRIENDS[0].id, status: 1,
+        user: SELF_USER,
+        friend_user: FRIENDS[0],
+      },
+      {
+        id: 9002, users_id: SELF_USER.id, friend_users_id: FRIENDS[1].id, status: 1,
+        user: SELF_USER,
+        friend_user: FRIENDS[1],
+      },
+    ],
+    users_boxes: [
+      {
+        box_fk: 1, locations_box_fk: 1,
+        box: { id: 1, name: 'Suparbox' },
+        locations_box: { id: 1, location: 'Downtown' },
+      },
+      {
+        box_fk: 2, locations_box_fk: 2,
+        box: { id: 2, name: 'Suparbox' },
+        locations_box: { id: 2, location: 'North' },
+      },
+    ],
+  }
+}
+
+export function buildFeed(lessons) {
+  const now = new Date()
+  const dayMs = 24 * 60 * 60 * 1000
+
+  const boxMessage = [
+    {
+      id: 101,
+      subject: 'New winter schedule is live',
+      message: 'Check out the updated classes for the coming weeks. Early morning kickboxing now runs three times a week!',
+      created_at: new Date(now.getTime() - 1 * dayMs).toISOString(),
+      action: 'boxMessage',
+      box: { id: 1, name: 'Suparbox Downtown', cloudinary_image: null },
+    },
+    {
+      id: 102,
+      subject: 'Holiday hours',
+      message: 'We will operate on reduced hours during the upcoming holiday. Sunday classes start at 09:00.',
+      created_at: new Date(now.getTime() - 3 * dayMs).toISOString(),
+      action: 'boxMessage',
+      box: { id: 1, name: 'Suparbox Downtown', cloudinary_image: null },
+    },
+    {
+      id: 103,
+      subject: 'New equipment at North',
+      message: 'Fresh heavy bags and new mats have just arrived at the North branch. Come check them out!',
+      created_at: new Date(now.getTime() - 5 * dayMs).toISOString(),
+      action: 'boxMessage',
+      box: { id: 2, name: 'Suparbox North', cloudinary_image: null },
+    },
+  ]
+
+  // A friend invites the user to their next upcoming evening lesson
+  const invited = [...lessons.values()]
+    .filter((l) => l.date >= toDateString(now) && Number(l.time.slice(0, 2)) >= 17)
+    .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))[0]
+
+  const topPriorityItems = []
+  if (invited) {
+    topPriorityItems.push({
+      id: 301,
+      users_id: FRIENDS[0].id,
+      friend_connection_id: 9001,
+      schedule_id: invited.id,
+      action: 'scheduleInvitation',
+      created_at: new Date(now.getTime() - 0.5 * dayMs).toISOString(),
+      schedule: invited,
+      friend_connection: { user: FRIENDS[0], friend_user: FRIENDS[0] },
+    })
+  }
+
+  return {
+    boxMessage,
+    friendRequestAccepted: [],
+    scheduleUserStatus: null,
+    scheduleInvitation: topPriorityItems,
+    standbyEntranceApproval: [],
+    hokRefusal: [],
+    topPriority: { items: topPriorityItems },
+  }
+}
+
+export { LOCATIONS, MEMBERSHIPS, FRIENDS, SELF_USER }
