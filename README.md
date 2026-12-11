@@ -22,6 +22,7 @@ A web application for managing Arbox fitness class schedules with Google Calenda
 | Cloud Worker | Cloudflare Workers + D1 database for alarm scheduling and Web Push delivery |
 
 For a detailed breakdown of the codebase, see [PROJECT_STRUCTURE.md](./PROJECT_STRUCTURE.md).
+For testing strategy, coverage, and how to extend the suite, see [TESTING.md](./TESTING.md).
 
 ## Getting Started
 

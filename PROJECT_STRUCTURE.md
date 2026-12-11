@@ -144,3 +144,9 @@ The app uses a React Context-based error system (`ui/AppErrorDisplay.tsx`) that 
 | Other API error body | Parsed from response or generic fallback |
 
 This applies to all user actions: subscribing/unsubscribing, joining/leaving waitlists, Google Calendar sync, auto-signup, and friend invitations. Each error is tagged with a context label (e.g., `[Join "Yoga"]`, `Leave "Kickboxing"`) so users know which action triggered the error.
+
+## Testing
+
+See **[TESTING.md](TESTING.md)** — the two test layers (component state matrices with a stub client,
+and integration tests against the mock server), mock-server HAR-fidelity rules, and conventions.
+Run with `npm test` in `spa/`.

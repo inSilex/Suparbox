@@ -69,6 +69,10 @@ export type ArboxUserProfile = {
     email: string
     first_name: string
     last_name: string
+    full_name?: string
+    full_name_shorten?: string
+    last_name_shorten?: string
+    is_user?: boolean
     language: string
     image: string
     phone: string | null
@@ -238,6 +242,13 @@ export type ArboxScheduleInvitation = {
 
 export type ArboxFeedResponse = {
     boxMessage?: ArboxBoxMessage[]
+    topPriority?: {
+        items?: Array<{
+            schedule_id?: number
+            [k: string]: unknown
+        }>
+        [k: string]: unknown
+    } | null
     friendRequestAccepted?: unknown[]
     scheduleUserStatus?: unknown | null
     scheduleInvitation?: ArboxScheduleInvitation[]

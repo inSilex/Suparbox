@@ -198,20 +198,31 @@ function applyInitialUserState(lessons, today) {
     if (dateStr < todayStr) continue
     const target = dayLessons[Math.min(1, dayLessons.length - 1)]
     if (!target) continue
-    target.user_booked = 1
-    target.schedule_user_id = 500000 + target.id
+    // Real API semantics: user_booked is the schedule-user id when booked, 0 otherwise
+    target.user_booked = 500000 + target.id
     target.registered = Math.min(target.max_users, target.registered + 1)
     target.free = Math.max(0, target.max_users - target.registered)
   }
 
-  // Force one lesson a couple of days out to be full, and put the user on standby for it
-  const fullDate = toDateString(addDays(today, 2))
-  const fullLesson = (byDate.get(fullDate) ?? [])[0]
+  // Force one lesson to be full. It must land inside the current Sunday-start week,
+  // because that is the range the SPA's weekly grid fetches (today+2 can spill into
+  // next week when today is Fri/Sat, making the lesson invisible).
+  const sundayStr = toDateString(addDays(today, -today.getDay())) // JS getDay(): 0 = Sunday
+  const weekEndStr = toDateString(addDays(today, -today.getDay() + 6))
+  const preferred = toDateString(addDays(today, 2))
+  let fullDate = preferred >= sundayStr && preferred <= weekEndStr ? preferred : null
+  if (!fullDate) {
+    const days = [...byDate.keys()].filter((d) => d >= sundayStr && d <= weekEndStr && d >= todayStr).sort()
+    fullDate = days[days.length - 1] ?? null
+  }
+  const fullLesson = fullDate ? (byDate.get(fullDate) ?? [])[0] : null
   if (fullLesson) {
     fullLesson.registered = fullLesson.max_users
     fullLesson.free = 0
-    fullLesson.user_in_standby = 1
-    fullLesson.stand_by_position = 2
+    // Real API semantics: user_in_standby is the *current user's* standby entry id (0 = not on standby).
+    // Placebo: lesson is full with other people already waiting, user is not on the list yet.
+    fullLesson.user_in_standby = 0
+    fullLesson.stand_by_position = null
     fullLesson.schedule_stand_by = [{ id: 600000 + fullLesson.id, first_name: 'Maya', last_name: 'Cohen' }]
   }
 }
@@ -222,6 +233,10 @@ export function buildProfile() {
     email: SELF_USER.email,
     first_name: SELF_USER.first_name,
     last_name: SELF_USER.last_name,
+    full_name: SELF_USER.full_name,
+    full_name_shorten: SELF_USER.full_name_shorten,
+    last_name_shorten: SELF_USER.last_name_shorten,
+    is_user: true,
     language: 'en',
     image: null,
     phone: '+972-50-1234567',

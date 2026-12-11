@@ -13,11 +13,20 @@ const LATENCY_MS = Number(process.env.MOCK_LATENCY_MS ?? 150)
 // ---------------------------------------------------------------------------
 
 const lessons = buildLessons()
-const profile = buildProfile()
+let profile = buildProfile()
 let feed = buildFeed(lessons)
 
 let mfaCounter = 1
 const mfaSessions = new Map() // mfa id -> email
+
+// Test-only: rebuild all placebo state (used by the RTL test suite)
+function resetState() {
+  lessons.clear()
+  for (const [id, lesson] of buildLessons()) lessons.set(id, lesson)
+  profile = buildProfile()
+  feed = buildFeed(lessons)
+  mfaSessions.clear()
+}
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms))
@@ -98,8 +107,13 @@ function lessonView(lesson) {
 }
 
 function lessonsInRange(from, to, locationsBoxId = null) {
+  // Compare date portions only: lesson.date is 'YYYY-MM-DD' while from/to are full
+  // ISO timestamps, and plain string compare would wrongly exclude the from-date
+  // ('2026-12-07' < '2026-12-07T00:00:00.000Z' because the former is a prefix).
+  const fromKey = String(from ?? '').slice(0, 10)
+  const toKey = String(to ?? '').slice(0, 10)
   return [...lessons.values()]
-    .filter((l) => l.date >= from && l.date <= to)
+    .filter((l) => (!fromKey || l.date >= fromKey) && (!toKey || l.date <= toKey))
     .filter((l) => locationsBoxId == null || l.locations_box_fk === locationsBoxId)
     .map(lessonView)
 }
@@ -110,6 +124,9 @@ function lessonsInRange(from, to, locationsBoxId = null) {
 // ---------------------------------------------------------------------------
 
 const routes = [
+  // --- test helpers (not part of the Arbox API) ---
+  ['POST', /^\/__test\/reset$/, () => { resetState(); return { ok: true } }, { public: true }],
+
   // --- auth / misc ---
   ['POST', /^\/api\/v2\/whiteLabel\/properties$/, () => ({ data: { name: 'Suparbox Mock' } }), { public: true }],
 
@@ -184,7 +201,7 @@ const routes = [
   ['POST', /^\/api\/v2\/schedule\/getUserClasses$/, (req, res, { body }) => {
     const direction = body?.direction ?? 'both'
     const today = toDateString(new Date())
-    const booked = [...lessons.values()].filter((l) => l.user_booked === 1)
+    const booked = [...lessons.values()].filter((l) => l.user_booked !== 0)
     let filtered = booked
     if (direction === 'next') filtered = booked.filter((l) => l.date >= today)
     if (direction === 'prev') filtered = booked.filter((l) => l.date < today)
@@ -195,14 +212,15 @@ const routes = [
   ['POST', /^\/api\/v2\/scheduleUser\/insert$/, (req, res, { body }) => {
     const lesson = lessons.get(body?.schedule_id)
     if (!lesson) return sendJson(res, 404, { error: { messageToUser: 'Lesson not found.' } })
-    if (lesson.user_booked === 1) {
+    if (lesson.user_booked !== 0) {
       return sendJson(res, 400, { error: { messageToUser: [{ message: 'You are already booked to this lesson.' }] } })
     }
     if (lesson.free <= 0) {
       return sendJson(res, 400, { error: { messageToUser: [{ message: 'This class is full. Join the standby list instead.' }] } })
     }
-    lesson.user_booked = 1
-    lesson.schedule_user_id = 500000 + lesson.id
+    // Real API semantics: user_booked is the schedule-user id when booked, 0 otherwise
+    lesson.user_booked = 500000 + lesson.id
+    lesson.schedule_user_id = lesson.user_booked
     lesson.registered = Math.min(lesson.max_users, lesson.registered + 1)
     lesson.free = Math.max(0, lesson.max_users - lesson.registered)
     return sendJson(res, 200, { data: { id: lesson.schedule_user_id, schedule_id: lesson.id } })
@@ -222,16 +240,17 @@ const routes = [
   ['POST', /^\/api\/v2\/scheduleStandBy\/insert$/, (req, res, { body }) => {
     const lesson = lessons.get(body?.schedule_id)
     if (!lesson) return sendJson(res, 404, { error: { messageToUser: 'Lesson not found.' } })
-    if (lesson.user_in_standby !== 1) {
-      lesson.user_in_standby = 1
+    if (lesson.user_in_standby === 0) {
+      // Real API semantics: user_in_standby is the standby entry id when on standby, 0 otherwise
+      lesson.user_in_standby = 600000 + lesson.id
       lesson.stand_by_position = (lesson.schedule_stand_by?.length ?? 0) + 1
-      lesson.schedule_stand_by = [...(lesson.schedule_stand_by ?? []), { id: 600000 + lesson.id, first_name: SELF_USER.first_name, last_name: SELF_USER.last_name }]
+      lesson.schedule_stand_by = [...(lesson.schedule_stand_by ?? []), { id: lesson.user_in_standby, first_name: SELF_USER.first_name, last_name: SELF_USER.last_name }]
     }
     return sendJson(res, 200, { data: { schedule_id: lesson.id } })
   }],
 
   ['POST', /^\/api\/v2\/scheduleStandBy\/delete$/, (req, res, { body }) => {
-    const lesson = [...lessons.values()].find((l) => l.user_in_standby === 1 && (l.schedule_stand_by ?? []).some((s) => s.id === body?.schedule_stand_by_id))
+    const lesson = [...lessons.values()].find((l) => l.user_in_standby !== 0 && (l.schedule_stand_by ?? []).some((s) => s.id === body?.schedule_stand_by_id))
     if (lesson) {
       lesson.user_in_standby = 0
       lesson.stand_by_position = null
@@ -245,8 +264,9 @@ const routes = [
     if (!body?.schedule_id || !body?.friend_users_id) {
       return sendJson(res, 400, { error: { messageToUser: 'Missing schedule or friend.' } })
     }
-    // Placebo: always succeed with a JSON string (parseJsonLoose requires JSON).
-    return sendJson(res, 200, 'ok')
+    // Placebo: always succeed. The SPA's loose parser only accepts objects/arrays,
+    // so wrap the placebo string in a data envelope.
+    return sendJson(res, 200, { data: 'ok' })
   }],
 ]
 
