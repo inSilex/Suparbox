@@ -52,7 +52,7 @@ React presentation layer components.
 - `WeeklySchedulePage.tsx`: Weekly class schedule grid (desktop) / day picker (mobile). Filter lessons by location using a dropdown in the top bar that extracts available locations from lesson data; subscribe/unsubscribe, join/leave standby, toggle auto-signup per lesson.
 - `BookingsPage.tsx`: Current and past bookings with Google Calendar sync controls — connect/disconnect, manual sync, sync-on-launch toggle, per-lesson sync status.
 - `LoginPage.tsx`: Arbox authentication with MFA code flow, password mode fallback, rate-limit backoff UI.
-- `NewsPage.tsx`: Club news and friend invitations with accept/dismiss actions. Items new since the last launch get a slow bright blink, and fresh content auto-opens this tab once (freshness bookkeeping lives in `useFeed.ts` + localStorage).
+- `NewsPage.tsx`: Club news and lesson invitations with accept/dismiss actions. Items new since the last launch get one short blink, and fresh content auto-opens this tab once (freshness bookkeeping lives in `useFeed.ts` + localStorage).
 - `FriendInviteModal.tsx`: Modal for inviting friends to booked sessions (via React Portal).
 - `SyncErrorModal.tsx`: Modal displayed when Google Calendar sync fails, showing lesson details and error message.
 - `AutoSignupResultModal.tsx`: Displays auto-signup attempt results (success/failure) from the service worker.
@@ -119,8 +119,8 @@ Shared TypeScript interfaces between the SPA and Cloudflare Worker.
    - On failure: records attempt result, shows push notification with error details.
 5. Results are communicated back to the SPA via BroadcastChannel and IndexedDB — displayed in `AutoSignupResultModal.tsx`.
 
-### Friend Invitations
-Friend schedule invitations arrive through the feed API and are displayed on the News page. Users can accept (subscribing them to the lesson) or dismiss them via `useInvitations.ts`.
+### Lesson Invitations
+Lesson invitations from friends arrive through the feed API and are displayed on the News page. Users can accept (subscribing them to the lesson) or dismiss them via `useInvitations.ts`.
 
 ---
 
@@ -142,7 +142,7 @@ The app uses a React Context-based error system (`ui/AppErrorDisplay.tsx`) that 
 | Backend `messageToUser` string | The message directly |
 | Other API error body | Parsed from response or generic fallback |
 
-This applies to all user actions: subscribing/unsubscribing, joining/leaving waitlists, Google Calendar sync, auto-signup, and friend invitations. Each error is tagged with a context label (e.g., `[Join "Yoga"]`, `Leave "Kickboxing"`) so users know which action triggered the error.
+This applies to all user actions: subscribing/unsubscribing, joining/leaving waitlists, Google Calendar sync, auto-signup, and lesson invitations. Each error is tagged with a context label (e.g., `[Join "Yoga"]`, `Leave "Kickboxing"`) so users know which action triggered the error.
 
 ## Testing
 

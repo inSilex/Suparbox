@@ -378,18 +378,24 @@
   background: var(--accent-bg);
 }
 
-/* News items surfaced as "new" this session (arrived since the last launch):
-   a slow bright blink draws the eye — the card tints toward the accent
-   color and back, a few times. The static accent border remains for
-   reduced-motion users (no animation, still visibly marked). */
-.newsItemFresh {
+/* Feed items (club news + lesson invitations) surfaced as "new" this
+   session: one short, subtle blink — a single accent-tint pulse. The
+   resting background comes from --blink-rest so invitation cards (which
+   sit on --accent-bg) don't flicker to the news-card background while
+   the animation runs. */
+.feedItemFresh {
+  --blink-rest: var(--bg-card);
   border-color: var(--accent-border);
-  animation: newsFreshBlink 1.6s ease-in-out 4;
+  animation: feedItemBlink 1.2s ease-in-out 1;
 }
 
-@keyframes newsFreshBlink {
+.announcementInvite.feedItemFresh {
+  --blink-rest: var(--accent-bg);
+}
+
+@keyframes feedItemBlink {
   0%, 100% {
-    background: var(--bg-card);
+    background: var(--blink-rest);
     box-shadow: 0 0 0 0 transparent;
   }
   50% {
@@ -422,15 +428,10 @@
   color: #ef4444;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  /* The blink is a slow background tint pulse — no movement, scaling or
-     parallax — so it stays safe under reduced motion; just slower and
-     calmer than the default. An earlier version killed the animation here
-     and showed a static tint instead, which users read as "no animation". */
-  .newsItemFresh {
-    animation-duration: 2.4s;
-  }
-}
+/* No prefers-reduced-motion override: the blink is a slow background tint
+   pulse — no movement, scaling or parallax — so it's safe for everyone.
+   An earlier version killed the animation under reduced motion and showed
+   a static tint instead, which users read as "no animation at all". */
 
 @media (max-width: 600px) {
   .bookingsHeader {

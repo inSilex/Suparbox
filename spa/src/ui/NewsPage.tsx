@@ -8,6 +8,7 @@ export function NewsPage(props: {
   invitations: ArboxScheduleInvitation[]
   dismissedNewsIds: number[]
   freshNewsIds: number[]
+  freshInviteIds: number[]
   onDismissNews: (id: number) => void
   onAcceptInvite: (inv: ArboxScheduleInvitation) => void
   onJoinStandbyInvite: (inv: ArboxScheduleInvitation) => void
@@ -16,11 +17,11 @@ export function NewsPage(props: {
   friends?: ArboxFriendConnection[]
   currentUserId?: number
 }) {
-  const { messages, invitations, dismissedNewsIds, freshNewsIds, onDismissNews, onAcceptInvite, onJoinStandbyInvite, onDismissInvite, inviteBusy, friends = [], currentUserId } = props
+  const { messages, invitations, dismissedNewsIds, freshNewsIds, freshInviteIds, onDismissNews, onAcceptInvite, onJoinStandbyInvite, onDismissInvite, inviteBusy, friends = [], currentUserId } = props
 
-  // News stays visible until the user explicitly dismisses it. `freshNewsIds`
-  // only marks items that arrived since the last launch — they get a slow
-  // bright blink during this session to draw the eye.
+  // News stays visible until the user explicitly dismisses it. `freshNewsIds` /
+  // `freshInviteIds` only mark items that arrived since the last launch —
+  // they get one short blink during this session to draw the eye.
   const visibleNews = messages.filter(m => !dismissedNewsIds.includes(m.id))
 
   function getFriendIds(): Set<number> {
@@ -69,7 +70,7 @@ export function NewsPage(props: {
         const isFull = sched?.free === 0
         const onStandby = typeof sched?.user_in_standby === 'number' && sched.user_in_standby > 0
         return (
-          <div key={`inv-${inv.id}`} className={`${bookingsStyles.bookingCard} ${bookingsStyles.announcementInvite}`}>
+          <div key={`inv-${inv.id}`} className={`${bookingsStyles.bookingCard} ${bookingsStyles.announcementInvite}${freshInviteIds.includes(inv.id) ? ` ${bookingsStyles.feedItemFresh}` : ''}`}>
             <div className={bookingsStyles.bookingMain}>
               <div className={bookingsStyles.bookingDateTime}>
                 <div className={bookingsStyles.bookingDate}>{dateStr}</div>
@@ -128,7 +129,7 @@ export function NewsPage(props: {
       {visibleNews.map(m => {
         const isNew = freshNewsIds.includes(m.id)
         return (
-          <div key={`news-${m.id}`} className={`${bookingsStyles.bookingCard}${isNew ? ` ${bookingsStyles.newsItemFresh}` : ''}`}>
+          <div key={`news-${m.id}`} className={`${bookingsStyles.bookingCard}${isNew ? ` ${bookingsStyles.feedItemFresh}` : ''}`}>
             <span style={{ flex: 1, color: 'var(--text-h)', fontSize: 14 }}>
               <b>{m.box?.name || 'Club News'}:</b> {m.subject || 'New update available'}
             </span>

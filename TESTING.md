@@ -151,9 +151,9 @@ localStorage flag, and the production bundle contains none of it (verified by
 
 ## News freshness & auto-open (dev server)
 
-Fresh club news and friend invitations open the app directly on the News tab — once
-per item — with a slow bright blink on the card. The News tab badge counts only friend
-requests (invitations); news is informational and never badges. State lives in
+Fresh club news and lesson invitations open the app directly on the News tab — once
+per item — with one short blink on the card. The News tab badge counts only
+lesson invitations; news is informational and never badges. State lives in
 localStorage:
 
 - `suparbox.seen.messages.v1` — dismissed news ids (✕); hidden from the News tab.
@@ -171,11 +171,12 @@ blink replay on every reload. Dev-only (`import.meta.env.DEV`); inert in
 production builds. Without the parameter, re-test by clearing both localStorage
 keys (or `localStorage.clear()`) and reloading.
 
-The blink itself: fresh cards flash toward the accent color and back
-(`--fresh-blink-bg`/`--fresh-blink-ring` in `global.css`, ~1.6s per cycle,
-4 cycles). Under `prefers-reduced-motion` the blink still plays, slower
-(2.4s/cycle) — a color tint pulse involves no movement. Note the small card
-slide on hover is a separate, unrelated effect (`.bookingCard:hover`).
+The blink itself: fresh cards (news and lesson invitations alike) pulse once
+toward the accent color and back — a single 1.2s cycle
+(`--fresh-blink-bg`/`--fresh-blink-ring` in `global.css`). It plays for
+everyone, `prefers-reduced-motion` included — a color tint pulse involves no
+movement. Note the small card slide on hover is a separate, unrelated effect
+(`.bookingCard:hover`).
 
 ## UI feedback convention (toasts)
 
@@ -270,7 +271,7 @@ Interactions (each asserts the client call **and** the resulting UI transition a
 
 - No messages + no invitations → renders nothing (null).
 - News shows subject + club; dismissed ids are hidden; all-dismissed shows `All caught up`.
-- Fresh items (in `freshNewsIds`) get the `newsItemFresh` class (slow bright blink animation); older items get neither.
+- Fresh items (in `freshNewsIds`) get the `feedItemFresh` class (one short blink); older items get neither. Fresh lesson invitations get the same class via `freshInviteIds`.
 - Dismiss (✕) → `onDismissNews(id)`.
 - Invitations: inviter name (`Invited by …`), `Accept` + `Dismiss` for open lessons,
   `Waitlist` instead of `Accept` when full, `Pending` when already on standby,

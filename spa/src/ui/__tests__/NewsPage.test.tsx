@@ -39,6 +39,7 @@ function renderNews(props: Record<string, unknown> = {}) {
       invitations={[]}
       dismissedNewsIds={[]}
       freshNewsIds={[]}
+      freshInviteIds={[]}
       onDismissNews={onDismissNews}
       onAcceptInvite={onAcceptInvite}
       onDismissInvite={onDismissInvite}
@@ -77,9 +78,15 @@ describe('NewsPage — visibility states', () => {
     renderNews({ messages: [newsItem(3, 'Fresh drop'), newsItem(4, 'Older item')], freshNewsIds: [3] })
     expect(screen.queryByText('New')).not.toBeInTheDocument()
     const fresh = screen.getByText('Fresh drop').closest('div')
-    expect(fresh?.className).toMatch(/newsItemFresh/)
+    expect(fresh?.className).toMatch(/feedItemFresh/)
     const older = screen.getByText('Older item').closest('div')
-    expect(older?.className).not.toMatch(/newsItemFresh/)
+    expect(older?.className).not.toMatch(/feedItemFresh/)
+  })
+
+  it('marks fresh lesson invitations with the fresh class', () => {
+    renderNews({ invitations: [invitation(21, fx.joinable({ id: 9001 }))], freshInviteIds: [21] })
+    const card = screen.getByText(/Invited by/).closest("[class*='bookingCard']")
+    expect(card?.className).toMatch(/feedItemFresh/)
   })
 
   it('dismiss fires onDismissNews with the item id', async () => {

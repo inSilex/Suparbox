@@ -626,6 +626,7 @@ function AppInner() {
               invitations={invitations.scheduleInvitations}
               dismissedNewsIds={feed.dismissedNewsIds}
               freshNewsIds={feed.freshNewsIds}
+              freshInviteIds={feed.freshInviteIds}
               onDismissNews={feed.onDismissNews}
               onAcceptInvite={invitations.onAcceptInvite}
               onJoinStandbyInvite={invitations.onJoinStandbyInvite}
