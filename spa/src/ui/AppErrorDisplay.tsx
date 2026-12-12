@@ -7,8 +7,10 @@ export interface AppError {
 }
 
 interface ErrorContextValue {
-  /** Show an error as a fixed-position toast (the app-wide error feedback mechanism). */
-  showError: (message: string, context?: string) => void
+  /** Show an error as a fixed-position toast (the app-wide error feedback mechanism).
+   *  `onClick`, when provided, makes the toast clickable (e.g. navigate to
+   *  the page where the error can be resolved). */
+  showError: (message: string, context?: string, onClick?: () => void) => void
 }
 
 const ErrorContext = createContext<ErrorContextValue>({
@@ -22,7 +24,7 @@ export function useAppError() {
 function ErrorBridge({ children }: { children: React.ReactNode }) {
   const { showToast } = useToast()
   const showError = useCallback(
-    (message: string, context?: string) => showToast('error', message, context),
+    (message: string, context?: string, onClick?: () => void) => showToast('error', message, context, onClick),
     [showToast]
   )
   return <ErrorContext.Provider value={{ showError }}>{children}</ErrorContext.Provider>

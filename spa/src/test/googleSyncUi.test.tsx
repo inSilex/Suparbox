@@ -236,6 +236,47 @@ describe('Google Calendar sync error surfacing', () => {
     expect(google.callsTo('/events')).toHaveLength(0)
   })
 
+  it('persists the dead-session error across reloads until explicitly dismissed', async () => {
+    // Clearing the dead credentials is not user acknowledgement: the error
+    // must survive reloads until the user clicks Dismiss (or reconnects).
+    google = installGoogleMock({ refresh: 'invalid-session' })
+    await syncStorage.saveGoogleToken(GOOGLE_ACCESS_TOKEN_KEY, 'stale-access')
+    await syncStorage.saveGoogleToken(GOOGLE_REFRESH_TOKEN_KEY, 'dead-refresh')
+    await syncStorage.saveGoogleTokenExpiry(Date.now() - 60_000)
+
+    // First load: the dead session is invalidated and the error surfaces.
+    let view = render(<App />)
+    await screen.findByText(/Google Calendar access expired/i, {}, { timeout: 8000 })
+    view.unmount()
+
+    // Second load: credentials are gone, but the error must still be there.
+    view = render(<App />)
+    await screen.findByText(/Google Calendar access expired/i, {}, { timeout: 8000 })
+
+    // Explicit dismissal clears it for good.
+    await userEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
+    view.unmount()
+
+    view = render(<App />)
+    await waitFor(() => {
+      expect(screen.queryByText(/Google Calendar access expired/i)).not.toBeInTheDocument()
+    }, { timeout: 8000 })
+  })
+
+  it('clicking the expired-session error toast navigates to the Connections tab', async () => {
+    google = installGoogleMock({ refresh: 'invalid-session' })
+    await syncStorage.saveGoogleToken(GOOGLE_ACCESS_TOKEN_KEY, 'stale-access')
+    await syncStorage.saveGoogleToken(GOOGLE_REFRESH_TOKEN_KEY, 'dead-refresh')
+    await syncStorage.saveGoogleTokenExpiry(Date.now() - 60_000)
+
+    render(<App />)
+    const toast = await screen.findByRole('button', { name: /Google Calendar access expired/i }, { timeout: 8000 })
+    await userEvent.click(toast)
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Connections' })).toHaveAttribute('aria-current', 'page')
+    })
+  })
+
   it('successful OAuth return (connect complete) shows a success toast', async () => {
     google = installGoogleMock() // healthy Google
     window.history.replaceState({}, '', '/?code=fake-auth-code')

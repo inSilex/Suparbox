@@ -2,13 +2,17 @@ import { useState, useCallback, useEffect } from 'react'
 import type { ArboxLesson } from '../api/types'
 import { ARBOX_CALENDAR_NAME, GoogleCalendarClient } from '../api/googleCalendar'
 import { reconcileCalendar } from '../services/calendarSyncService'
-import { getGoogleToken, saveGoogleToken, deleteGoogleToken, getCalendarId, saveCalendarId, getMapping, markLessonUnsynced, unmarkLessonUnsynced, getAutoSyncEnabled, saveAutoSyncEnabled, getGoogleTokenExpiry, saveGoogleTokenExpiry, deleteGoogleTokenExpiry } from '../services/syncStorage'
+import { getGoogleToken, saveGoogleToken, deleteGoogleToken, getCalendarId, saveCalendarId, getMapping, markLessonUnsynced, unmarkLessonUnsynced, getAutoSyncEnabled, saveAutoSyncEnabled, getGoogleTokenExpiry, saveGoogleTokenExpiry, deleteGoogleTokenExpiry, getGoogleSyncError, saveGoogleSyncError, deleteGoogleSyncError } from '../services/syncStorage'
 import { createCalendarEvent, saveLessonMapping, deleteLessonMapping, deleteCalendarEventSilent } from '../services/calendarSyncUtils'
 import { GOOGLE_ACCESS_TOKEN_KEY, GOOGLE_REFRESH_TOKEN_KEY, CALENDAR_ID_KEY } from '../services/dbConfig'
 import { generateCodeVerifier as genCodeVerifier, generateCodeChallenge as genCodeChallenge, exchangeCodeForToken as exchCodeForToken, refreshAccessToken as doRefreshToken, isTokenFresh, buildAuthUrl } from '../lib/googleAuth'
 
 function generateCodeVerifier(): string { return genCodeVerifier() }
 function generateCodeChallenge(verifier: string): Promise<string> { return genCodeChallenge(verifier) }
+
+// Shown (and persisted) when a stored Google session is provably dead
+// (invalid_grant). The user must explicitly reconnect or dismiss it.
+const SESSION_EXPIRED_ERROR = 'Google Calendar access expired. Please reconnect.'
 
 // True when real Google OAuth credentials were compiled into the bundle.
 // Without them the connect / refresh flows cannot work at all, so the UI
@@ -74,6 +78,7 @@ export function useSync() {
         if (!cancelled) setSyncOnLaunch(enabled)
 
         // If access token exists but is not fresh, try to refresh it
+        let sessionRestored = false
         if (token && !isTokenFresh(expiry) && !cancelled) {
           const refreshToken = await getGoogleToken(GOOGLE_REFRESH_TOKEN_KEY)
           if (refreshToken) {
@@ -82,6 +87,7 @@ export function useSync() {
               const newToken = await refreshGoogleToken()
               saveGoogleToken(GOOGLE_ACCESS_TOKEN_KEY, newToken)
               setGoogleToken(newToken)
+              sessionRestored = true
               console.log('[sync] refreshed existing access token on load')
             } catch (e: any) {
               await handleLoadRefreshFailure(e)
@@ -98,10 +104,24 @@ export function useSync() {
               const newToken = await refreshGoogleToken()
               saveGoogleToken(GOOGLE_ACCESS_TOKEN_KEY, newToken)
               setGoogleToken(newToken)
+              sessionRestored = true
               console.log('[sync] restored access token from refresh_token')
             } catch (e: any) {
               await handleLoadRefreshFailure(e)
             }
+          }
+        }
+
+        // Restore a persisted session error (e.g. a session invalidated on an
+        // earlier load) so it survives reloads until the user explicitly
+        // reconnects or dismisses it. A healthy session supersedes it.
+        const sessionHealthy = sessionRestored || !!(token && isTokenFresh(expiry))
+        if (!sessionHealthy && !cancelled) {
+          const persistedError = await getGoogleSyncError()
+          if (persistedError) {
+            console.log('[sync] restoring persisted Google session error')
+            setSyncStatus('error')
+            setOauthError(persistedError)
           }
         }
       } catch (e) {
@@ -146,6 +166,8 @@ export function useSync() {
             }
             // Only reached when the calendar round-trip succeeded — the
             // connection is fully established (token + calendar id stored).
+            // A fresh connection supersedes any persisted session error.
+            await deleteGoogleSyncError()
             setOauthSuccess('Google Calendar connected')
           } catch (e: any) {
             const detail = e?.response?.error?.message || e.message || 'Could not access your Google Calendar'
@@ -199,10 +221,13 @@ export function useSync() {
       await deleteGoogleToken(GOOGLE_ACCESS_TOKEN_KEY)
       await deleteGoogleToken(GOOGLE_REFRESH_TOKEN_KEY)
       await deleteGoogleTokenExpiry()
+      // Persist the error: clearing the dead credentials must not make the
+      // error disappear — it stays until the user reconnects or dismisses it.
+      await saveGoogleSyncError(SESSION_EXPIRED_ERROR)
       setGoogleToken(null)
       setTokenExpiry(null)
       setSyncStatus('error')
-      setOauthError('Google Calendar access expired. Please reconnect.')
+      setOauthError(SESSION_EXPIRED_ERROR)
     } else {
       console.warn('[sync] failed to refresh access token on load:', e?.message || String(e))
     }
@@ -358,8 +383,10 @@ export function useSync() {
           await deleteGoogleTokenExpiry()
           if (refreshErr?.code === 'invalid_grant') {
             // Google says the refresh token itself is dead — keeping it would
-            // only produce the same failure on every future load.
+            // only produce the same failure on every future load. Persist the
+            // error so it survives reloads until reconnect/dismiss.
             await deleteGoogleToken(GOOGLE_REFRESH_TOKEN_KEY)
+            await saveGoogleSyncError(SESSION_EXPIRED_ERROR)
           }
           setGoogleToken(null)
           setTokenExpiry(null)
@@ -384,8 +411,11 @@ export function useSync() {
     await deleteGoogleToken(GOOGLE_ACCESS_TOKEN_KEY)
     await deleteGoogleToken(GOOGLE_REFRESH_TOKEN_KEY)
     await deleteGoogleTokenExpiry()
+    // Explicit user acknowledgement — the persisted error must not come back.
+    await deleteGoogleSyncError()
     setGoogleToken(null)
     setTokenExpiry(null)
+    setOauthError(null)
     setSyncStatus('idle')
   }, [])
 
@@ -393,9 +423,12 @@ export function useSync() {
     await deleteGoogleToken(GOOGLE_ACCESS_TOKEN_KEY)
     await deleteGoogleToken(GOOGLE_REFRESH_TOKEN_KEY)
     await deleteGoogleTokenExpiry()
+    // Disconnecting is an explicit choice — drop any persisted session error.
+    await deleteGoogleSyncError()
     setGoogleToken(null)
     setArboxCalendarId(null)
     setTokenExpiry(null)
+    setOauthError(null)
     setSyncStatus('idle')
   }, [])
 

@@ -8,10 +8,12 @@ export interface Toast {
   type: ToastType
   message: string
   context?: string
+  /** When set, the toast is clickable (e.g. navigates to the relevant page). */
+  onClick?: () => void
 }
 
 interface ToastContextValue {
-  showToast: (type: ToastType, message: string, context?: string) => void
+  showToast: (type: ToastType, message: string, context?: string, onClick?: () => void) => void
   dismissToast: (id: number) => void
 }
 
@@ -55,9 +57,9 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   }, [])
 
   const showToast = useCallback(
-    (type: ToastType, message: string, context?: string) => {
+    (type: ToastType, message: string, context?: string, onClick?: () => void) => {
       const id = nextToastId++
-      setToasts((prev) => [...prev.slice(-(MAX_VISIBLE - 1)), { id, type, message, context }])
+      setToasts((prev) => [...prev.slice(-(MAX_VISIBLE - 1)), { id, type, message, context, onClick }])
       timersRef.current.set(
         id,
         setTimeout(() => dismissToast(id), DEFAULT_DURATION[type])
@@ -79,7 +81,23 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       {children}
       <div className={styles.toastViewport} role="status" aria-live="polite">
         {toasts.map((t) => (
-          <div key={t.id} className={`${styles.toast} ${t.type === 'success' ? styles.toastSuccess : t.type === 'error' ? styles.toastError : styles.toastInfo}`}>
+          <div
+            key={t.id}
+            className={`${styles.toast} ${t.type === 'success' ? styles.toastSuccess : t.type === 'error' ? styles.toastError : styles.toastInfo} ${t.onClick ? styles.toastInteractive : ''}`}
+            role={t.onClick ? 'button' : undefined}
+            tabIndex={t.onClick ? 0 : undefined}
+            onClick={t.onClick}
+            onKeyDown={
+              t.onClick
+                ? (e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault()
+                      t.onClick!()
+                    }
+                  }
+                : undefined
+            }
+          >
             <span className={styles.toastIcon} aria-hidden="true">
               {t.type === 'success' ? '✓' : t.type === 'error' ? '✕' : 'ℹ'}
             </span>
@@ -91,7 +109,11 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
               type="button"
               className={styles.toastClose}
               aria-label="Dismiss notification"
-              onClick={() => dismissToast(t.id)}
+              onClick={(e) => {
+                // Don't trigger the toast's own action when dismissing.
+                e.stopPropagation()
+                dismissToast(t.id)
+              }}
             >
               ✕
             </button>

@@ -148,6 +148,25 @@ export async function deleteGoogleTokenExpiry(): Promise<void> {
   return dbOp(TOKEN_STORE, 'readwrite', s => s.delete(TOKEN_EXPIRY_KEY))
 }
 
+const SYNC_ERROR_KEY = 'google_sync_error'
+
+/**
+ * Persisted Google session error (e.g. a session invalidated on a previous
+ * load). Cleared credentials alone are not acknowledgement — the error must
+ * survive reloads until the user explicitly reconnects or dismisses it.
+ */
+export async function getGoogleSyncError(): Promise<string | undefined> {
+  return dbOp(TOKEN_STORE, 'readonly', s => s.get(SYNC_ERROR_KEY))
+}
+
+export async function saveGoogleSyncError(message: string): Promise<void> {
+  return dbOp(TOKEN_STORE, 'readwrite', s => s.put(message, SYNC_ERROR_KEY))
+}
+
+export async function deleteGoogleSyncError(): Promise<void> {
+  return dbOp(TOKEN_STORE, 'readwrite', s => s.delete(SYNC_ERROR_KEY))
+}
+
 export async function getCalendarId(): Promise<string | undefined> {
   return getGoogleToken(CALENDAR_ID_KEY)
 }

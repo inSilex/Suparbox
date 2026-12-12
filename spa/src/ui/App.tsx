@@ -273,13 +273,15 @@ function AppInner() {
   const fetchUserClassesRef = useRef(bookings.fetchUserClasses)
   useEffect(() => { fetchUserClassesRef.current = bookings.fetchUserClasses }, [])
 
-  // Surface OAuth errors from the sync hook as toasts (only once)
-  const oauthShownRef = useRef(false)
-  
+  // Surface OAuth/sync errors from the sync hook as toasts (once per distinct
+  // message). Clicking the toast jumps to the Connections tab, where the error
+  // alert with Reconnect/Dismiss lives.
+  const oauthShownRef = useRef<string | null>(null)
+
   useEffect(() => {
-    if (sync.oauthError && !oauthShownRef.current) {
-      showError(sync.oauthError, 'Google Calendar')
-      oauthShownRef.current = true
+    if (sync.oauthError && oauthShownRef.current !== sync.oauthError) {
+      showError(sync.oauthError, 'Google Calendar', () => setActiveTab('connections'))
+      oauthShownRef.current = sync.oauthError
     }
   }, [sync.oauthError, showError])
 
