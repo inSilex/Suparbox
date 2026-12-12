@@ -173,9 +173,9 @@ keys (or `localStorage.clear()`) and reloading.
 
 The blink itself: fresh cards flash toward the accent color and back
 (`--fresh-blink-bg`/`--fresh-blink-ring` in `global.css`, ~1.6s per cycle,
-4 cycles). Under `prefers-reduced-motion` there is no animation — the card
-keeps the tint + accent border instead. Note the small card slide on hover is
-a separate, unrelated effect (`.bookingCard:hover`).
+4 cycles). Under `prefers-reduced-motion` the blink still plays, slower
+(2.4s/cycle) — a color tint pulse involves no movement. Note the small card
+slide on hover is a separate, unrelated effect (`.bookingCard:hover`).
 
 ## UI feedback convention (toasts)
 

@@ -423,10 +423,12 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  /* The blink is a slow background tint pulse — no movement, scaling or
+     parallax — so it stays safe under reduced motion; just slower and
+     calmer than the default. An earlier version killed the animation here
+     and showed a static tint instead, which users read as "no animation". */
   .newsItemFresh {
-    animation: none;
-    /* No motion, but the item stays visibly marked. */
-    background: var(--fresh-blink-bg);
+    animation-duration: 2.4s;
   }
 }
 
