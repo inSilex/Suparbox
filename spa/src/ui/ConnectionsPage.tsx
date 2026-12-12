@@ -157,11 +157,6 @@ function GoogleCalendarService({
             Automatically sync your Arbox bookings to Google Calendar. Upcoming sessions will
             appear as calendar events, and cancelled classes will be removed.
           </p>
-          {!connected && syncStatus !== 'error' && configured && (
-            <p className={connectionsStyles.syncNote}>
-              You need to connect your Google account first before any syncing can happen.
-            </p>
-          )}
           {syncStatus === 'error' && (
             <div className={connectionsStyles.syncAlert} role="alert">
               <p className={connectionsStyles.syncAlertTitle}>Google Calendar sync failed</p>

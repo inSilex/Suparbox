@@ -607,6 +607,21 @@ function AppInner() {
             />
           </div>
 
+          <div className={activeTab === 'news' ? '' : layoutStyles.hiddenTab}>
+            <NewsPage 
+              messages={feed.feedMessages}
+              invitations={invitations.scheduleInvitations}
+              seenIds={feed.seenIds}
+              onDismissNews={feed.onDismissNews}
+              onAcceptInvite={invitations.onAcceptInvite}
+              onJoinStandbyInvite={invitations.onJoinStandbyInvite}
+              onDismissInvite={invitations.onDismissInvite}
+              inviteBusy={invitations.inviteBusy}
+              friends={profile?.friend_connection ?? undefined}
+              currentUserId={profile?.id}
+            />
+          </div>
+
           <div className={activeTab === 'connections' ? '' : layoutStyles.hiddenTab}>
             <ConnectionsPage
               googleConnected={!!sync.googleToken}
@@ -621,21 +636,6 @@ function AppInner() {
               onToggleSyncOnLaunch={sync.toggleSyncOnLaunch}
               syncJustConnected={!!sync.oauthSuccess}
               onDismissSyncError={handleDismissSyncError}
-            />
-          </div>
-
-          <div className={activeTab === 'news' ? '' : layoutStyles.hiddenTab}>
-            <NewsPage 
-              messages={feed.feedMessages}
-              invitations={invitations.scheduleInvitations}
-              seenIds={feed.seenIds}
-              onDismissNews={feed.onDismissNews}
-              onAcceptInvite={invitations.onAcceptInvite}
-              onJoinStandbyInvite={invitations.onJoinStandbyInvite}
-              onDismissInvite={invitations.onDismissInvite}
-              inviteBusy={invitations.inviteBusy}
-              friends={profile?.friend_connection ?? undefined}
-              currentUserId={profile?.id}
             />
           </div>
 

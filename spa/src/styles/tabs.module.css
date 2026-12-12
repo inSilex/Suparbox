@@ -26,6 +26,13 @@
   color: var(--text);
   position: relative;
   transition: color 0.2s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tabIcon {
+  flex-shrink: 0;
 }
 
 .tabBtn:hover {

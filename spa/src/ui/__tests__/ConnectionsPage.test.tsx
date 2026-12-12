@@ -37,7 +37,9 @@ describe('ConnectionsPage — Google Calendar service card', () => {
 
     await userEvent.click(screen.getByTitle('Show details'))
     expect(screen.getByText(/Automatically sync your Arbox bookings/)).toBeInTheDocument()
-    expect(screen.getByText(/need to connect your Google account/)).toBeInTheDocument()
+    // The old "you need to connect first" warning is gone — the Connect
+    // button already says what to do.
+    expect(screen.queryByText(/need to connect your Google account/)).not.toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: 'Connect Google' }))
     expect(onConnect).toHaveBeenCalled()
@@ -62,8 +64,7 @@ describe('ConnectionsPage — Google Calendar service card', () => {
     expect(alert).toHaveTextContent(/Google Calendar sync failed/i)
 
     // The alert replaces the connect affordances in the error state —
-    // no "need to connect" note, no separate Connect button.
-    expect(screen.queryByText(/need to connect your Google account/)).not.toBeInTheDocument()
+    // no separate Connect button.
     expect(screen.queryByRole('button', { name: 'Connect Google' })).not.toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: 'Reconnect' }))
@@ -101,9 +102,7 @@ describe('ConnectionsPage — Google Calendar service card', () => {
     await userEvent.click(screen.getByTitle('Show details'))
 
     expect(screen.getByText(/not configured for this environment/)).toBeInTheDocument()
-    // No connect affordance — nothing the user can act on, so no button
-    // and no "need to connect" note either.
+    // No connect affordance — nothing the user can act on, so no button.
     expect(screen.queryByRole('button', { name: 'Connect Google' })).not.toBeInTheDocument()
-    expect(screen.queryByText(/need to connect your Google account/)).not.toBeInTheDocument()
   })
 })

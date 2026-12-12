@@ -34,6 +34,12 @@ export function AppTabBar({
           aria-current={activeTab === 'schedule' ? 'page' : undefined}
           onClick={() => setActiveTab('schedule')}
         >
+          <svg className={tabBarStyles.tabIcon} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
+            <line x1="16" y1="2" x2="16" y2="6"/>
+            <line x1="8" y1="2" x2="8" y2="6"/>
+            <line x1="3" y1="10" x2="21" y2="10"/>
+          </svg>
           Schedule
         </button>
         <button
@@ -46,25 +52,43 @@ export function AppTabBar({
             }
           }}
         >
+          <svg className={tabBarStyles.tabIcon} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/>
+            <path d="M13 5v2"/>
+            <path d="M13 11v2"/>
+            <path d="M13 17v2"/>
+          </svg>
           Bookings
-        </button>
-        <button
-          className={`${tabBarStyles.tabBtn} ${activeTab === 'connections' ? tabBarStyles.tabBtnActive : ''}`}
-          aria-current={activeTab === 'connections' ? 'page' : undefined}
-          onClick={() => setActiveTab('connections')}
-        >
-          Connections
         </button>
         <button
           className={`${tabBarStyles.tabBtn} ${activeTab === 'news' ? tabBarStyles.tabBtnActive : ''} ${newsUnreadCount ? tabBarStyles.tabBtnHasUnread : ''}`}
           aria-current={activeTab === 'news' ? 'page' : undefined}
           onClick={() => setActiveTab('news')}
         >
-          <span style={{ fontWeight: inviteCount && inviteCount > 0 ? 700 : undefined }}>News</span>{inviteCount && inviteCount > 0 ? (
-            <span style={{ marginLeft: 4, fontSize: 12, fontWeight: 700 }}>({inviteCount})</span>
-          ) : null}{newsUnreadCount && newsUnreadCount > 0 ? (
-            <span style={{ marginLeft: 4, fontSize: 11 }}>{newsUnreadCount}</span>
-          ) : null}
+          <svg className={tabBarStyles.tabIcon} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/>
+            <path d="M18 14h-8"/>
+            <path d="M15 18h-5"/>
+            <path d="M10 6h8v4h-8V6Z"/>
+          </svg>
+          <span>
+            <span style={{ fontWeight: inviteCount && inviteCount > 0 ? 700 : undefined }}>News</span>{inviteCount && inviteCount > 0 ? (
+              <span style={{ marginLeft: 4, fontSize: 12, fontWeight: 700 }}>({inviteCount})</span>
+            ) : null}{newsUnreadCount && newsUnreadCount > 0 ? (
+              <span style={{ marginLeft: 4, fontSize: 11 }}>{newsUnreadCount}</span>
+            ) : null}
+          </span>
+        </button>
+        <button
+          className={`${tabBarStyles.tabBtn} ${activeTab === 'connections' ? tabBarStyles.tabBtnActive : ''}`}
+          aria-current={activeTab === 'connections' ? 'page' : undefined}
+          onClick={() => setActiveTab('connections')}
+        >
+          <svg className={tabBarStyles.tabIcon} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>
+            <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
+          </svg>
+          Connections
         </button>
 
         <div className={tabBarStyles.syncActions}>
