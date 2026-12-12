@@ -19,6 +19,9 @@ export function WeeklySchedulePage(props: {
   selectedMembershipId: number | null
   onMembershipChange: (id: number) => void
   onError?: (msg: string, ctx?: string) => void
+  onFeedback?: (kind: 'subscribed' | 'unsubscribed' | 'standby-joined' | 'standby-left', lesson: ArboxLesson) => void
+  /** Single leave implementation, wired by App to useBookings.unsubscribeFromLesson (shared with the bookings view). */
+  onLeaveLesson: (lesson: ArboxLesson) => Promise<void>
   onSubscribe?: (lesson: ArboxLesson) => void
   friends?: ArboxFriendConnection[]
   currentUserId?: number
@@ -50,7 +53,6 @@ export function WeeklySchedulePage(props: {
 
   const [weekAnchor, setWeekAnchor] = useState(() => new Date())
   const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
   const [lessons, setLessons] = useState<ArboxLesson[]>([])
   const [highlightedLessonIds, setHighlightedLessonIds] = useState<Set<number>>(new Set())
   const [selectedDayKey, setSelectedDayKey] = useState<string>(() => {
@@ -152,7 +154,6 @@ export function WeeklySchedulePage(props: {
       setLoading(true)
       setLessons([])
     }
-    setError(null)
 
     const { from, to } = weekRangeIso(weekAnchor)
     return client
@@ -195,16 +196,16 @@ export function WeeklySchedulePage(props: {
         if (readyTimer) clearTimeout(readyTimer)
         const err = e as Partial<ArboxApiError> & { message?: string }
         if (typeof err?.status === 'number' && typeof err?.url === 'string') {
-          setError(`HTTP ${err.status} ${err.url}`)
+          showAppError(`HTTP ${err.status} ${err.url}`, 'Load schedule')
         } else {
-          setError(err?.message ?? String(e))
+          showAppError(err?.message ?? String(e), 'Load schedule')
         }
       })
       .finally(() => {
         if (readyTimer) clearTimeout(readyTimer)
         if (!controller.signal.aborted) setLoading(false)
       })
-  }, [client, boxesId, weekAnchor])
+  }, [client, boxesId, weekAnchor, showAppError])
 
   const fetchWeekRef = useRef(fetchWeek)
   useEffect(() => {
@@ -258,6 +259,7 @@ export function WeeklySchedulePage(props: {
       await fetchWeek({ silent: true, highlightId: l.id })
       onSubscribe?.(l)
       onAction?.(l)
+      props.onFeedback?.('subscribed', l)
     } catch (e) {
       errorHandler.handleApiError(e, `Join "${l.box_categories?.name}"`)
     } finally {
@@ -266,13 +268,15 @@ export function WeeklySchedulePage(props: {
   }
 
   async function handleUnsubscribe(l: ArboxLesson) {
-    const scheduleUserId = typeof l.user_booked === 'number' ? l.user_booked : null
-    if (!scheduleUserId) return
+    if (typeof l.user_booked !== 'number') return
     setActionBusy((b) => ({ ...b, [l.id]: 'unsubbing' }))
     try {
-      await client.unsubscribeFromLesson({ schedule_user_id: scheduleUserId, schedule_id: l.id })
+      // Delegate to the shared leave path (App wires this to the bookings hook,
+      // which also cleans up Google Calendar sync state — same as the Bookings view).
+      await props.onLeaveLesson(l)
       await fetchWeek({ silent: true, highlightId: l.id })
       onAction?.(l)
+      props.onFeedback?.('unsubscribed', l)
     } catch (e) {
       errorHandler.handleApiError(e, `Leave "${l.box_categories?.name}"`)
     } finally {
@@ -286,6 +290,7 @@ export function WeeklySchedulePage(props: {
     try {
       await client.joinStandby({ schedule_id: l.id, membership_user_id: props.selectedMembershipId })
       await fetchWeek({ silent: true, highlightId: l.id })
+      props.onFeedback?.('standby-joined', l)
     } catch (e) {
       errorHandler.handleApiError(e, `Waitlist "${l.box_categories?.name}"`)
     } finally {
@@ -300,6 +305,7 @@ export function WeeklySchedulePage(props: {
     try {
       await client.leaveStandby({ schedule_stand_by_id: standbyId })
       await fetchWeek({ silent: true, highlightId: l.id })
+      props.onFeedback?.('standby-left', l)
     } catch (e) {
       errorHandler.handleApiError(e, `Leave waitlist "${l.box_categories?.name}"`)
     } finally {
@@ -320,8 +326,6 @@ export function WeeklySchedulePage(props: {
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m9 6 6 6-6 6"/></svg>
         </button>
       </div >
-
-      {error ? <div className={componentStyles.errorBox}>{error}</div > : null}
 
       <div className={weeklyScheduleStyles.weekGrid}>
         {weekDays.map((d) => {

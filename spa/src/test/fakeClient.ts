@@ -54,7 +54,7 @@ export class FakeArbox {
     return { data: { id: l.user_booked, schedule_id: l.id } }
   })
 
-  unsubscribeFromLesson = vi.fn(async ({ schedule_id }: { schedule_id: number }) => {
+  unsubscribeFromLesson = vi.fn(async ({ schedule_id }: { schedule_user_id: number; schedule_id: number }) => {
     const l = this.find(schedule_id)
     l.user_booked = 0
     l.registered = Math.max(0, (l.registered ?? 0) - 1)

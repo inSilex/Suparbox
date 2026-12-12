@@ -14,8 +14,8 @@ import { LoadingOverlay } from './LoadingOverlay'
 import { AppTabBar } from './AppTabBar'
 import { SyncErrorModal } from './SyncErrorModal'
 import type { ArboxLesson } from '../api/arbox'
-import { useAppError, AppErrorDisplay } from './AppErrorDisplay'
-import { ErrorProvider } from './AppErrorDisplay'
+import { useAppError, ErrorProvider, createErrorHandler } from './AppErrorDisplay'
+import { useToast } from './Toasts'
 import { Footer } from './Footer'
 import { setupAlarm, deleteAlarm } from '../hooks/useAlarms'
 import { deleteAutoSignupLesson, getAlarmUuid, deleteAlarmUuid, saveAlarmUuid, saveAutoSignupLesson, getAutoSignupAttempts, getAutoSignupLessons, getDb, type AutoSignupEntry, type AutoSignupAttempt } from '../services/syncStorage'
@@ -79,6 +79,8 @@ export function App() {
 
 function AppInner() {
   const { showError } = useAppError()
+  const { showToast } = useToast()
+  const errorHandler = createErrorHandler(showError)
   const auth = useAuth()
   const {
     client, profile, startupError, booting, retrying, loadingProgress, loadingStepLabel,
@@ -417,6 +419,28 @@ function AppInner() {
     showError(msg, ctx)
   }, [showError])
 
+  // Success feedback for schedule actions — one fixed-position toast for all of them.
+  const handleScheduleFeedback = useCallback((kind: 'subscribed' | 'unsubscribed' | 'standby-joined' | 'standby-left', l: ArboxLesson) => {
+    const name = l.box_categories?.name ?? 'class'
+    const time = typeof l.time === 'string' && l.time ? ` at ${l.time.slice(0, 5)}` : ''
+    const message =
+      kind === 'subscribed' ? `Joined ${name}${time}` :
+      kind === 'unsubscribed' ? `Left ${name}${time}` :
+      kind === 'standby-joined' ? `Joined the waitlist for ${name}${time}` :
+      `Left the waitlist for ${name}${time}`
+    showToast('success', message)
+  }, [showToast])
+
+  const handleInviteFriend = useCallback(async (lesson: ArboxLesson, friendUserId: number) => {
+    try {
+      await client.inviteFriend({ schedule_id: lesson.id, friend_users_id: friendUserId })
+      showToast('success', `Invitation sent for ${lesson.box_categories?.name ?? 'class'}`)
+    } catch (e) {
+      errorHandler.handleApiError(e, `Invite "${lesson.box_categories?.name ?? 'class'}"`)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [client, showToast])
+
   const install = useInstallPrompt()
 
   if (booting || retrying) {
@@ -427,7 +451,6 @@ function AppInner() {
     return (
       <div className={layoutStyles.app} style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
         <>
-          <AppErrorDisplay />
           <LoginPage
             onLogin={async (input) => {
               await client.login(input)
@@ -477,8 +500,6 @@ function AppInner() {
             inviteCount={invitations.scheduleInvitations.length || undefined}
           />
 
-          <AppErrorDisplay />
-
           {syncError.message && (
             <SyncErrorModal
               message={syncError.message}
@@ -496,10 +517,11 @@ function AppInner() {
               selectedMembershipId={selectedMembershipId}
               onMembershipChange={setSelectedMembershipId}
               onError={handleScheduleError}
-              onSubscribe={() => {}}
+              onFeedback={handleScheduleFeedback}
+              onLeaveLesson={bookings.unsubscribeFromLesson}
               friends={profile?.friend_connection ?? undefined}
               currentUserId={profile?.id}
-              onInviteFriend={async () => {}}
+              onInviteFriend={handleInviteFriend}
               onDataReady={onScheduleDataReady}
               onLessonsReady={handleLessonsReady}
               onAction={handleActionOnLesson}
@@ -516,30 +538,16 @@ function AppInner() {
             <BookingsPage
               lessons={bookings.userClasses}
               onUnsubscribe={(l) => {
-                const scheduleUserId = typeof l.user_booked === 'number' ? l.user_booked : null
-                if (!scheduleUserId) return
+                if (typeof l.user_booked !== 'number') return
+                const name = l.box_categories?.name ?? 'class'
                 bookings.setBookingBusy(prev => ({ ...prev, [l.id]: true }))
-                bookings.unsubscribeFromLesson(scheduleUserId, l.id).catch(e => {
-                  const err = e as Partial<{ message: string; status?: number; bodyText?: string }> & { message?: string }
-                  let msg = 'Failed to leave class.'
-                  if (err.status === 401 || err.status === 403) {
-                    msg = 'Authentication expired. Please log in again and try leaving.'
-                  } else if (err.status === 429) {
-                    msg = 'Too many requests. Please wait a moment before trying to leave.'
-                  } else if (err.bodyText && err.status !== undefined) {
-                    try {
-                      const body = JSON.parse(err.bodyText)
-                      const apiMsg = body?.error?.messageToUser || body?.message || body?.error?.message
-                      msg = Array.isArray(apiMsg) ? (apiMsg[0]?.message || apiMsg[0]) : (apiMsg || 'Failed to leave class.')
-                    } catch { /* ignore */ }
-                  } else if (err.message && typeof err.message === 'string') {
-                    msg = err.message
-                  }
-                  showError(msg, `Leave "${l.box_categories?.name}"`)
-                }).finally(() => {
-                  bookings.setBookingBusy(prev => ({ ...prev, [l.id]: false }))
-                  handleActionOnLesson(l)
-                })
+                bookings.unsubscribeFromLesson(l)
+                  .then(() => showToast('success', `Left ${name}`))
+                  .catch(e => errorHandler.handleApiError(e, `Leave "${name}"`))
+                  .finally(() => {
+                    bookings.setBookingBusy(prev => ({ ...prev, [l.id]: false }))
+                    handleActionOnLesson(l)
+                  })
               }}
               onSyncBooking={handleSyncLesson}
               onUnsyncBooking={handleUnsyncLesson}
@@ -557,7 +565,7 @@ function AppInner() {
               onToggleSyncOnLaunch={sync.toggleSyncOnLaunch}
               friends={profile?.friend_connection ?? undefined}
               currentUserId={profile?.id}
-              onInviteFriend={async () => {}}
+              onInviteFriend={handleInviteFriend}
               autoSignupLessons={Array.from(autoSignupLessons.values())}
               onRemoveAutoSignup={(id) => { const l = autoSignupLessons.get(id); if (l) handleAutoSignupToggle(l.lesson) }}
             />

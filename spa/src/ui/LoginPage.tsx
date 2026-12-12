@@ -3,6 +3,7 @@ import { getLoginLockout, setLoginLockout } from './storage'
 import type { ArboxApiError } from '../api/arbox'
 import componentStyles from '../styles/components.module.css'
 import { Footer } from './Footer'
+import { useAppError } from './AppErrorDisplay'
 
 export function LoginPage(props: {
   onLogin: (input: { email: string; password: string }) => Promise<void>
@@ -16,8 +17,10 @@ export function LoginPage(props: {
   const [mfaId, setMfaId] = useState<number | null>(null)
   const [loginMode, setLoginMode] = useState<'mfa' | 'password'>('mfa')
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  // Transient errors surface as fixed-position toasts via useAppError();
+  // only the rate-limit lockout state lives here (it drives the countdown UI).
   const [lockoutRemaining, setLockoutRemaining] = useState<number>(0)
+  const { showError } = useAppError()
 
   // Track lockout state based on elapsed time
   useEffect(() => {
@@ -29,8 +32,6 @@ export function LoginPage(props: {
         setLockoutRemaining(remaining)
       } else {
         setLockoutRemaining(0)
-        // Remove rate limit error message when timer expires
-        setError(prev => (prev?.includes('Rate limit exceeded') ? null : prev))
       }
     }
     
@@ -43,7 +44,6 @@ export function LoginPage(props: {
     if (ev) ev.preventDefault()
     if (lockoutRemaining > 0) return
     setBusy(true)
-    setError(null)
     try {
       if (loginMode === 'password') {
         await props.onLogin({ email, password })
@@ -54,7 +54,7 @@ export function LoginPage(props: {
             const id = await props.onMfaRequest({ type: 'email', value: email })
             setMfaId(id)
           } catch (e) {
-            setError('Request failed, please check your email.')
+            showError('Request failed, please check your email.')
           }
         } else {
           // Step 2: Verify MFA code
@@ -72,7 +72,7 @@ export function LoginPage(props: {
       const isNetworkError = e instanceof TypeError && /failed to fetch|networkerror/i.test((e as any).message)
       
       if (err?.status === 400 && loginMode === 'mfa' && mfaId !== null) {
-        setError('Incorrect MFA code.')
+        showError('Incorrect MFA code.')
       } else if (err?.status === 429 || isNetworkError || (e instanceof Error && e.message.includes('Network Error'))) {
         // Cloudflare rate limit error or CORS/Network failure - increase backoff
         let lockout = getLoginLockout()
@@ -86,25 +86,23 @@ export function LoginPage(props: {
         lockout.lockoutUntil = Date.now() + durationMinutes * 60 * 1000
         setLoginLockout(lockout)
         
-        // We set error, but the timer will immediately take over UI lockout
-        setError('Rate limit exceeded or network error. Please wait before trying again.')
         // Force an immediate timer update so UI reflects lockdown directly
         const remaining = Math.max(0, Math.ceil((lockout.lockoutUntil - Date.now()) / 1000))
         setLockoutRemaining(remaining)
       } else if (err?.status === 512) {
         // Wrong password from server - just show error, NO backoff
         if (err.bodyText && err.bodyText.includes('Incorrect Login Details')) {
-          setError('Incorrect login details.')
+          showError('Incorrect login details.')
         } else {
-          setError('Login failed (512).')
+          showError('Login failed (512).')
         }
       } else if (err?.status === 403 && err.bodyText && err.bodyText.includes('maxLoginTries')) {
         // Server-side max retries lockout
-        setError('Too many login failures occurred. Please check your email for further instructions.')
+        showError('Too many login failures occurred. Please check your email for further instructions.')
       } else {
         // Other unexpected errors
         const msg = e instanceof Error ? e.message : String(e)
-        setError(msg)
+        showError(msg)
       }
     } finally {
       setBusy(false)
@@ -171,7 +169,6 @@ export function LoginPage(props: {
             </div >
           ) : null}
 
-          {!isLockedOut && error ? <div className={componentStyles.errorBox}>{error}</div > : null}
           {isLockedOut ? (
              <div className={componentStyles.errorBox} style={{ backgroundColor: '#fff3cd', color: '#856404', borderColor: '#ffeeba' }}>
               Login failed. Please try again in <strong>{formatRemaining(lockoutRemaining)}</strong>.
@@ -193,7 +190,6 @@ export function LoginPage(props: {
               className={componentStyles.btn}
               style={{ background: 'none', border: 'none', color: 'var(--accent)', cursor: 'pointer', textDecoration: 'underline' }}
               onClick={() => {
-                setError(null)
                 setMfaId(null)
                 setMfaCode('')
                 setLoginMode(loginMode === 'mfa' ? 'password' : 'mfa')

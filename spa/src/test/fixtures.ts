@@ -70,6 +70,30 @@ export const onStandby = (o: Partial<ArboxLesson> = {}) =>
 export const past = (o: Partial<ArboxLesson> = {}) =>
   makeLesson({ id: 1005, box_categories: { name: 'Past Class' }, past: 1, ...o })
 
-/** Registration window closed (opens only 1h before class, lesson is later today/tomorrow) — shows Locked + Auto button. */
-export const locked = (o: Partial<ArboxLesson> = {}) =>
-  makeLesson({ id: 1006, box_categories: { name: 'Locked Class' }, enable_registration_time: 1, date: dateOffset(1), time: '18:00', ...o })
+/** True when an ISO date (YYYY-MM-DD) falls inside the current Sunday-start week grid. */
+function withinCurrentWeek(iso: string): boolean {
+  const d = new Date(`${iso}T00:00:00`)
+  const today = new Date()
+  const sunday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - today.getDay())
+  const end = new Date(sunday.getFullYear(), sunday.getMonth(), sunday.getDate() + 6)
+  return d >= sunday && d <= end
+}
+
+/**
+ * Registration window closed (opens only 1h before class) — shows Locked + Auto button.
+ * Uses tomorrow when that still lands inside the current week grid; on the last day of
+ * the week (Saturday) tomorrow would fall outside the grid, so it falls back to late
+ * today (23:59), which keeps the 1h window closed for essentially the whole day.
+ */
+export const locked = (o: Partial<ArboxLesson> = {}) => {
+  const tomorrow = dateOffset(1)
+  const withinWeek = withinCurrentWeek(tomorrow)
+  return makeLesson({
+    id: 1006,
+    box_categories: { name: 'Locked Class' },
+    enable_registration_time: 1,
+    date: withinWeek ? tomorrow : dateOffset(0),
+    time: withinWeek ? '18:00' : '23:59',
+    ...o,
+  })
+}

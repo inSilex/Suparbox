@@ -3,7 +3,7 @@
 // Zero dependencies — plain Node http.
 
 import http from 'node:http'
-import { buildLessons, buildProfile, buildFeed, LOCATIONS, MEMBERSHIPS, FRIENDS, SELF_USER, toDateString } from './data.js'
+import { buildLessons, buildProfile, buildFeed, LOCATIONS, MEMBERSHIPS, FRIENDS, SELF_USER, toDateString, getTrapInfo, listTraps, TRAP_INVITE_FRIEND_IDS } from './data.js'
 
 const PORT = Number(process.env.MOCK_PORT || 8787)
 const LATENCY_MS = Number(process.env.MOCK_LATENCY_MS ?? 150)
@@ -19,6 +19,20 @@ let feed = buildFeed(lessons)
 let mfaCounter = 1
 const mfaSessions = new Map() // mfa id -> email
 
+// Test-only: forced failure behaviors for action endpoints, so any error/success
+// path can be exercised visually. op -> { status, message, times }.
+// Set via POST /__test/behavior, consumed by the action handlers below.
+const forcedBehaviors = new Map()
+const BEHAVIOR_OPS = ['subscribe', 'unsubscribe', 'joinStandby', 'leaveStandby', 'invite']
+
+function consumeBehavior(op) {
+  const entry = forcedBehaviors.get(op)
+  if (!entry) return null
+  entry.times -= 1
+  if (entry.times <= 0) forcedBehaviors.delete(op)
+  return { status: entry.status, message: entry.message }
+}
+
 // Test-only: rebuild all placebo state (used by the RTL test suite)
 function resetState() {
   lessons.clear()
@@ -26,6 +40,7 @@ function resetState() {
   profile = buildProfile()
   feed = buildFeed(lessons)
   mfaSessions.clear()
+  forcedBehaviors.clear()
 }
 
 function sleep(ms) {
@@ -127,6 +142,31 @@ const routes = [
   // --- test helpers (not part of the Arbox API) ---
   ['POST', /^\/__test\/reset$/, () => { resetState(); return { ok: true } }, { public: true }],
 
+  // Force the next N calls of an action to fail, e.g. to test error toasts:
+  //   POST /__test/behavior { "op": "subscribe", "status": 429, "times": 2 }
+  // Ops: subscribe | unsubscribe | joinStandby | leaveStandby | invite
+  ['POST', /^\/__test\/behavior$/, (req, res, { body }) => {
+    const op = body?.op
+    if (!BEHAVIOR_OPS.includes(op)) {
+      return sendJson(res, 400, { error: { messageToUser: `Unknown op. Expected one of: ${BEHAVIOR_OPS.join(', ')}.` } })
+    }
+    const status = Number(body?.status ?? 400)
+    const times = Math.max(1, Number(body?.times ?? 1))
+    const message = body?.message ?? `Mock-forced failure for ${op} (${status}).`
+    forcedBehaviors.set(op, { status, message, times })
+    return { ok: true, op, status, times }
+  }, { public: true }],
+
+  ['GET', /^\/__test\/behavior$/, () => ({
+    data: [...forcedBehaviors.entries()].map(([op, b]) => ({ op, status: b.status, message: b.message, times: b.times })),
+  }), { public: true }],
+
+  ['DELETE', /^\/__test\/behavior$/, () => { forcedBehaviors.clear(); return { ok: true } }, { public: true }],
+
+  // Lists every baked-in trap lesson (id, date, failure modes) so tests and
+  // humans can discover them without digging through data.js.
+  ['GET', /^\/__test\/traps$/, () => ({ traps: listTraps() }), { public: true }],
+
   // --- auth / misc ---
   ['POST', /^\/api\/v2\/whiteLabel\/properties$/, () => ({ data: { name: 'Suparbox Mock' } }), { public: true }],
 
@@ -210,6 +250,12 @@ const routes = [
 
   // --- bookings ---
   ['POST', /^\/api\/v2\/scheduleUser\/insert$/, (req, res, { body }) => {
+    const forced = consumeBehavior('subscribe')
+    if (forced) {
+      return sendJson(res, forced.status, { error: { messageToUser: [{ message: forced.message }] } })
+    }
+    const trap = getTrapInfo(body?.schedule_id, 'subscribe')
+    if (trap) return sendJson(res, trap.status, { error: { messageToUser: [{ message: trap.message }] } })
     const lesson = lessons.get(body?.schedule_id)
     if (!lesson) return sendJson(res, 404, { error: { messageToUser: 'Lesson not found.' } })
     if (lesson.user_booked !== 0) {
@@ -227,6 +273,12 @@ const routes = [
   }],
 
   ['POST', /^\/api\/v2\/scheduleUser\/delete$/, (req, res, { body }) => {
+    const forced = consumeBehavior('unsubscribe')
+    if (forced) {
+      return sendJson(res, forced.status, { error: { messageToUser: [{ message: forced.message }] } })
+    }
+    const trap = getTrapInfo(body?.schedule_id, 'unsubscribe')
+    if (trap) return sendJson(res, trap.status, { error: { messageToUser: [{ message: trap.message }] } })
     const lesson = lessons.get(body?.schedule_id)
     if (!lesson) return sendJson(res, 404, { error: { messageToUser: 'Lesson not found.' } })
     lesson.user_booked = 0
@@ -238,6 +290,12 @@ const routes = [
 
   // --- standby ---
   ['POST', /^\/api\/v2\/scheduleStandBy\/insert$/, (req, res, { body }) => {
+    const forced = consumeBehavior('joinStandby')
+    if (forced) {
+      return sendJson(res, forced.status, { error: { messageToUser: [{ message: forced.message }] } })
+    }
+    const trap = getTrapInfo(body?.schedule_id, 'joinStandby')
+    if (trap) return sendJson(res, trap.status, { error: { messageToUser: [{ message: trap.message }] } })
     const lesson = lessons.get(body?.schedule_id)
     if (!lesson) return sendJson(res, 404, { error: { messageToUser: 'Lesson not found.' } })
     if (lesson.user_in_standby === 0) {
@@ -250,6 +308,10 @@ const routes = [
   }],
 
   ['POST', /^\/api\/v2\/scheduleStandBy\/delete$/, (req, res, { body }) => {
+    const forced = consumeBehavior('leaveStandby')
+    if (forced) {
+      return sendJson(res, forced.status, { error: { messageToUser: [{ message: forced.message }] } })
+    }
     const lesson = [...lessons.values()].find((l) => l.user_in_standby !== 0 && (l.schedule_stand_by ?? []).some((s) => s.id === body?.schedule_stand_by_id))
     if (lesson) {
       lesson.user_in_standby = 0
@@ -261,8 +323,16 @@ const routes = [
 
   // --- friends ---
   ['POST', /^\/api\/v2\/userToUser\/schedule\/invite$/, (req, res, { body }) => {
+    const forced = consumeBehavior('invite')
+    if (forced) {
+      return sendJson(res, forced.status, { error: { messageToUser: [{ message: forced.message }] } })
+    }
     if (!body?.schedule_id || !body?.friend_users_id) {
       return sendJson(res, 400, { error: { messageToUser: 'Missing schedule or friend.' } })
+    }
+    // Baked-in trap: inviting Tamar always fails with a 500.
+    if (TRAP_INVITE_FRIEND_IDS.has(body.friend_users_id)) {
+      return sendJson(res, 500, { error: { messageToUser: [{ message: 'Could not send the invitation. Please try again later.' }] } })
     }
     // Placebo: always succeed. The SPA's loose parser only accepts objects/arrays,
     // so wrap the placebo string in a data envelope.

@@ -107,6 +107,115 @@ function seeded(id, mod) {
 }
 
 /**
+ * Builds one lesson object in the shape the real API returns.
+ */
+function makeLessonObj({ id, date, dateStr, dayOfWeek, time, duration, category, coachId, locationId, maxUsers, today, registered }) {
+  const coach = COACHES[coachId]
+  const [hh, mm] = time.split(':').map(Number)
+  const endDate = new Date(date)
+  endDate.setHours(hh, mm + duration, 0, 0)
+  const endTime = `${pad(endDate.getHours())}:${pad(endDate.getMinutes())}`
+  const past = date < today
+
+  const bookedCount = Math.min(registered, 4)
+  const booked_users = []
+  for (let i = 0; i < bookedCount; i++) {
+    const name = BOOKED_USER_POOL[(id + i * 7) % BOOKED_USER_POOL.length]
+    const [first, last] = name.split(' ')
+    booked_users.push({ id: 5000 + ((id + i) % 900), first_name: first, last_name: last, full_name: name, image: null, is_user: true })
+  }
+
+  return {
+    id,
+    date: dateStr,
+    time, // real API returns "HH:mm"
+    end_time: endTime,
+    date_time: { date: `${dateStr} ${time}:00`, timezone: TIMEZONE },
+    day_of_week: dayOfWeek,
+    coach_fk: coachId,
+    second_coach_fk: null,
+    box_fk: 1,
+    locations_box_fk: locationId,
+    max_users: maxUsers,
+    has_spots: 1,
+    // Real HAR data: most lessons open registration 72h before class; a few
+    // (kids' classes etc.) use 0 = always open. Mirror that mix: distant
+    // lessons show Locked like the real app, while ~1/6 of lessons stay
+    // joinable at any distance so joining is always possible somewhere.
+    enable_registration_time: seeded(id, 6) === 0 ? 0 : 72,
+    status: 'active', // real API value; the SPA hides lessons whose status is not 'active'
+    past: past ? 1 : 0,
+    user_booked: 0,
+    user_in_standby: 0,
+    stand_by_position: null,
+    schedule_user_id: null,
+    registered,
+    free: Math.max(0, maxUsers - registered),
+    booked_users,
+    schedule_stand_by: [],
+    coach: { id: coach.id, full_name: `${coach.first_name} ${coach.last_name}`, first_name: coach.first_name, last_name: coach.last_name },
+    second_coach: null,
+    box_categories: { name: category },
+    locations_box: { id: locationId, location: locationId === 1 ? 'Downtown' : 'North' },
+    series: {
+      membership_types: [
+        { id: 1, name: 'Unlimited', type: 'unlimited', show_in_app: 1 },
+        { id: 2, name: '10 Classes', type: 'packages', show_in_app: 1 },
+      ],
+    },
+  }
+}
+
+/**
+ * Baked-in failure modes ("trap" lessons). Every week's Sunday carries four
+ * lessons whose categories start with "Trap:"; clicking them in the UI always
+ * reproduces a specific server failure, no curl needed. Deliberately
+ * unrealistic on purpose (e.g. shows free space but rejects the join) — tests
+ * must exclude trap lessons when hunting for natural ones.
+ */
+const TRAP_DEFS = [
+  {
+    time: '11:00', duration: 60, category: 'Trap: Shows Space, Says Full', maxUsers: 12, registered: 9,
+    rules: { subscribe: { status: 400, message: 'This class is full. Join the standby list instead.' } },
+  },
+  {
+    time: '13:00', duration: 45, category: 'Trap: Cannot Cancel', maxUsers: 14, registered: 12,
+    rules: { unsubscribe: { status: 400, message: 'Too late to cancel. Please contact the studio.' } },
+  },
+  {
+    time: '20:30', duration: 45, category: 'Trap: Waitlist Broken', maxUsers: 10, registered: 10,
+    rules: { joinStandby: { status: 500, message: 'Standby list is temporarily disabled. Please try again later.' } },
+  },
+  {
+    time: '21:30', duration: 45, category: 'Trap: Rate Limited', maxUsers: 16, registered: 5,
+    rules: { subscribe: { status: 429, message: 'Too many sign-up attempts. Please wait a minute and try again.' } },
+  },
+]
+
+// Rebuilt on every buildLessons(); maps trap lesson id -> { rules, category, date, time }
+const trapRegistry = new Map()
+
+/** Trap rule for a lesson id + op ('subscribe' | 'unsubscribe' | 'joinStandby' | 'leaveStandby'), or null. */
+export function getTrapInfo(id, op) {
+  const entry = trapRegistry.get(id)
+  return entry?.rules?.[op] ?? null
+}
+
+/** Human-readable list of every trap lesson (for GET /__test/traps). */
+export function listTraps() {
+  return [...trapRegistry.entries()].map(([id, entry]) => ({
+    id,
+    date: entry.date,
+    time: entry.time,
+    category: entry.category,
+    failures: Object.fromEntries(Object.entries(entry.rules).map(([op, rule]) => [op, rule])),
+  }))
+}
+
+/** Friends whose invites always fail with a 500 (Tamar). */
+export const TRAP_INVITE_FRIEND_IDS = new Set([78])
+
+/**
  * Builds ~4 weeks of lessons starting from Monday of the current week.
  * Returns a Map keyed by lesson id.
  */
@@ -115,6 +224,7 @@ export function buildLessons(now = new Date()) {
   const monday = addDays(today, -((today.getDay() + 6) % 7)) // current week's Monday
 
   const lessons = new Map()
+  trapRegistry.clear()
 
   for (let dayIndex = 0; dayIndex < 28; dayIndex++) {
     const date = addDays(monday, dayIndex)
@@ -124,59 +234,33 @@ export function buildLessons(now = new Date()) {
 
     templates.forEach(([time, duration, category, coachId, locationId, maxUsers], idx) => {
       const id = (dayIndex + 1) * 1000 + idx + 1
-      const coach = COACHES[coachId]
-      const [hh, mm] = time.split(':').map(Number)
-      const endDate = new Date(date)
-      endDate.setHours(hh, mm + duration, 0, 0)
-      const endTime = `${pad(endDate.getHours())}:${pad(endDate.getMinutes())}`
-      const past = date < today
 
-      let registered = 3 + seeded(id, Math.max(1, maxUsers - 3))
+      // Deterministic fill mix per day so every day offers a spread of states:
+      // first lesson nearly empty, middle one half-full, last one nearly full.
+      // (Real HAR data averages ~60% fill with plenty of empty lessons.)
+      const fillRatios = [0.15, 0.55, 0.9]
+      const ratio = fillRatios[idx % fillRatios.length]
+      let registered = Math.round(maxUsers * ratio) + (seeded(id, 2) ? 1 : 0)
       if (registered > maxUsers) registered = maxUsers
+      if (registered < 0) registered = 0
 
-      const bookedCount = Math.min(registered, 4)
-      const booked_users = []
-      for (let i = 0; i < bookedCount; i++) {
-        const name = BOOKED_USER_POOL[(id + i * 7) % BOOKED_USER_POOL.length]
-        const [first, last] = name.split(' ')
-        booked_users.push({ id: 5000 + ((id + i) % 900), first_name: first, last_name: last, full_name: name, image: null, is_user: true })
-      }
+      lessons.set(id, makeLessonObj({ id, date, dateStr, dayOfWeek, time, duration, category, coachId, locationId, maxUsers, today, registered }))
+    })
+  }
 
-      lessons.set(id, {
-        id,
-        date: dateStr,
-        time, // real API returns "HH:mm"
-        end_time: endTime,
-        date_time: { date: `${dateStr} ${time}:00`, timezone: TIMEZONE },
-        day_of_week: dayOfWeek,
-        coach_fk: coachId,
-        second_coach_fk: null,
-        box_fk: 1,
-        locations_box_fk: locationId,
-        max_users: maxUsers,
-        has_spots: 1,
-        enable_registration_time: 24, // hours before class when registration opens
-        status: 'active', // real API value; the SPA hides lessons whose status is not 'active'
-        past: past ? 1 : 0,
-        user_booked: 0,
-        user_in_standby: 0,
-        stand_by_position: null,
-        schedule_user_id: null,
-        registered,
-        free: Math.max(0, maxUsers - registered),
-        booked_users,
-        schedule_stand_by: [],
-        coach: { id: coach.id, full_name: `${coach.first_name} ${coach.last_name}`, first_name: coach.first_name, last_name: coach.last_name },
-        second_coach: null,
-        box_categories: { name: category },
-        locations_box: { id: locationId, location: locationId === 1 ? 'Downtown' : 'North' },
-        series: {
-          membership_types: [
-            { id: 1, name: 'Unlimited', type: 'unlimited', show_in_app: 1 },
-            { id: 2, name: '10 Classes', type: 'packages', show_in_app: 1 },
-          ],
-        },
-      })
+  // Trap lessons: four per week, all on Sunday (dayIndex 6, 13, 20, 27 — the
+  // first day of each Sunday-start week, i.e. the grid's first column) so a
+  // single column exercises every failure mode.
+  for (const weekStart of [6, 13, 20, 27]) {
+    const date = addDays(monday, weekStart)
+    const dateStr = toDateString(date)
+    TRAP_DEFS.forEach((trap, k) => {
+      const id = 900000 + weekStart * 10 + k + 1
+      lessons.set(id, makeLessonObj({
+        id, date, dateStr, dayOfWeek: date.getDay(), time: trap.time, duration: trap.duration,
+        category: trap.category, coachId: 3, locationId: 1, maxUsers: trap.maxUsers, today, registered: trap.registered,
+      }))
+      trapRegistry.set(id, { rules: trap.rules, category: trap.category, date: dateStr, time: trap.time })
     })
   }
 
@@ -188,15 +272,41 @@ export function buildLessons(now = new Date()) {
 function applyInitialUserState(lessons, today) {
   const todayStr = toDateString(today)
 
-  // Book the middle lesson of each future day that has one
+  // byDate holds only natural (non-trap) lessons: trap lessons are booked/
+  // placed explicitly below and must never be picked by the generic logic.
   const byDate = new Map()
   for (const lesson of lessons.values()) {
+    if (trapRegistry.has(lesson.id)) continue
     if (!byDate.has(lesson.date)) byDate.set(lesson.date, [])
     byDate.get(lesson.date).push(lesson)
   }
-  for (const [dateStr, dayLessons] of byDate) {
-    if (dateStr < todayStr) continue
-    const target = dayLessons[Math.min(1, dayLessons.length - 1)]
+
+  // Book the nearest upcoming "Cannot Cancel" trap lesson so the Leave flow
+  // has a guaranteed failure to hit (falls back to the first one if all past).
+  const cancelTraps = [...lessons.values()]
+    .filter((l) => trapRegistry.has(l.id) && trapRegistry.get(l.id).rules.unsubscribe)
+    .sort((a, b) => a.date.localeCompare(b.date))
+  const cancelTarget = cancelTraps.find((l) => l.date >= todayStr) ?? cancelTraps[0]
+  if (cancelTarget) {
+    cancelTarget.user_booked = 500000 + cancelTarget.id
+    cancelTarget.registered = Math.min(cancelTarget.max_users, cancelTarget.registered + 1)
+    cancelTarget.free = Math.max(0, cancelTarget.max_users - cancelTarget.registered)
+  }
+
+  // Book a realistic handful of upcoming lessons — two, not one per day — so the
+  // Bookings page and Leave flows have content without polluting the schedule.
+  const upcomingDays = [...byDate.keys()]
+    .filter((d) => d >= todayStr && (byDate.get(d) ?? []).length > 0)
+    .sort()
+  const bookTargets = []
+  if (upcomingDays.length > 0) {
+    const firstDay = byDate.get(upcomingDays[0])
+    bookTargets.push(firstDay[Math.min(1, firstDay.length - 1)])
+  }
+  if (upcomingDays.length > 1) {
+    bookTargets.push(byDate.get(upcomingDays[1])[0])
+  }
+  for (const target of bookTargets) {
     if (!target) continue
     // Real API semantics: user_booked is the schedule-user id when booked, 0 otherwise
     target.user_booked = 500000 + target.id
@@ -205,17 +315,31 @@ function applyInitialUserState(lessons, today) {
   }
 
   // Force one lesson to be full. It must land inside the current Sunday-start week,
-  // because that is the range the SPA's weekly grid fetches (today+2 can spill into
-  // next week when today is Fri/Sat, making the lesson invisible).
+  // because that is the range the SPA's weekly grid fetches. Preference order:
+  //   1. today+2 when it is in this week AND has lessons (today+2 can spill into next
+  //      week on Fri/Sat, or land on the empty Saturday on Thu)
+  //   2. the last upcoming day this week that has lessons
+  //   3. the last day this week that has lessons at all — a past full lesson is still
+  //      valid for the "join a full class" flow when the week has no upcoming lessons
+  //      (e.g. today is Saturday and the gym is closed).
   const sundayStr = toDateString(addDays(today, -today.getDay())) // JS getDay(): 0 = Sunday
   const weekEndStr = toDateString(addDays(today, -today.getDay() + 6))
+  const inWeek = (d) => d >= sundayStr && d <= weekEndStr
+  const hasLessons = (d) => (byDate.get(d) ?? []).length > 0
   const preferred = toDateString(addDays(today, 2))
-  let fullDate = preferred >= sundayStr && preferred <= weekEndStr ? preferred : null
+  let fullDate = inWeek(preferred) && hasLessons(preferred) ? preferred : null
   if (!fullDate) {
-    const days = [...byDate.keys()].filter((d) => d >= sundayStr && d <= weekEndStr && d >= todayStr).sort()
-    fullDate = days[days.length - 1] ?? null
+    const upcoming = [...byDate.keys()].filter((d) => inWeek(d) && hasLessons(d) && d >= todayStr).sort()
+    fullDate = upcoming[upcoming.length - 1] ?? null
   }
-  const fullLesson = fullDate ? (byDate.get(fullDate) ?? [])[0] : null
+  if (!fullDate) {
+    const any = [...byDate.keys()].filter((d) => inWeek(d) && hasLessons(d)).sort()
+    fullDate = any[any.length - 1] ?? null
+  }
+  // Skip lessons already pre-booked above, so the full lesson stays joinable-adjacent
+  // (user_booked === 0) exactly like the real full-class case.
+  const candidates = fullDate ? (byDate.get(fullDate) ?? []).filter((l) => l.user_booked === 0) : []
+  const fullLesson = candidates[0] ?? null
   if (fullLesson) {
     fullLesson.registered = fullLesson.max_users
     fullLesson.free = 0

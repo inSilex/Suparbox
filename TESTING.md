@@ -41,10 +41,12 @@ stable.
 The **real** `createArboxClient` talks to the **real** mock server over HTTP. This proves the client
 and the server agree on response shapes and real-API semantics — the layer that caught the
 `user_booked`-is-an-id (not a boolean) drift and the date-range string-compare bug. Stubs can't do
-this; the mock server can't be driven into arbitrary errors on demand. Hence both.
+this. The mock server can force action endpoints to fail on demand (`POST /__test/behavior`, see
+below) and carries baked-in "trap" lessons with guaranteed failure modes (see
+`mock-server/README.md`), but only stubs can produce arbitrary *data shapes*. Hence both.
 
 State is isolated per test via `resetMock()` (`beforeEach`), which calls `POST /__test/reset` on
-the mock server.
+the mock server (this also clears any forced behaviors).
 
 ---
 
@@ -54,7 +56,7 @@ the mock server.
 |------|---------|
 | `spa/src/test/fakeClient.ts` | `FakeArbox` — in-memory stub client with mutable lesson state, plus `apiError(status, message)` to build client-shaped error objects (`{ status, url, bodyText }` with an Arbox `messageToUser` body). |
 | `spa/src/test/fixtures.ts` | One lesson factory per UI state (`makeLesson` + `joinable`, `full`, `booked`, `onStandby`, `past`, `locked`). |
-| `spa/src/test/helpers.ts` | `makeClient()` (real client → mock server), `resetMock()`, `weekLessons()`, `currentWeekRange()` (Sunday-start ISO range, same as the SPA sends). |
+| `spa/src/test/helpers.ts` | `makeClient()` (real client → mock server), `resetMock()`, `weekLessons()`, `currentWeekRange()` (Sunday-start ISO range, same as the SPA sends), `setBehavior()` / `getBehaviors()` (force action endpoints to fail via `/__test/behavior`), `isTrapLesson()` (excludes baked-in trap lessons when hunting natural ones). |
 | `spa/src/test/globalSetup.ts` | Boots/tears down the mock server for the whole run. |
 | `spa/src/test/setup.ts` | jest-dom + fake-indexeddb + RTL cleanup after each test. |
 
@@ -67,9 +69,34 @@ other:
   mutate `schedule_stand_by` accordingly.
 
 Fixture lessons default to **today's date** so they always land inside the current Sunday-start week
-grid (a fixed `today + N` can spill into next week when today is Fri/Sat — this bit us once).
-`locked` uses `enable_registration_time: 1` with a lesson ≥ 1 day out, so the registration window
-is provably closed regardless of when the suite runs.
+grid (a fixed `today + N` can spill into next week when today is Fri/Sat — this bit us twice: once in
+the mock's full-lesson placement, once in the `locked` fixture whose "tomorrow" fell outside the
+grid on a Saturday). `locked` uses `enable_registration_time: 1` and picks tomorrow when it is still
+inside the current week, otherwise late today — the registration window stays closed whenever the
+suite runs.
+
+---
+
+## UI feedback convention (toasts)
+
+All **transient** action feedback — sign-up success/failure, leave, waitlist, invites, login errors —
+uses one mechanism: a fixed-position toast stack (`spa/src/ui/Toasts.tsx`, rendered once by
+`ErrorProvider` at the app root, above the bottom tab bar).
+
+- **Errors**: `useAppError().showError(message, context?)` or
+  `createErrorHandler(showError).handleApiError(e, context)` — both surface as error toasts. No page
+  renders its own inline error box for action failures anymore (the old `errorBox` usages in
+  `WeeklySchedulePage`, `LoginPage` and `BookingsPage` were consolidated).
+- **Successes**: `useToast().showToast('success', message)` — e.g. schedule actions report through
+  `WeeklySchedulePage`'s `onFeedback(kind, lesson)` prop and `App` builds the message.
+- Toasts auto-dismiss (success 3 s, error 6 s, info 4 s), stack up to 4, and can be dismissed
+  manually. `context` renders as a small secondary line (the action label, e.g. `Join "Yoga"`).
+- Deliberately **not** toasts: the login lockout countdown (persistent page state),
+  `SyncErrorModal` / `AutoSignupResultModal` (blocking dialogs with structured content), and the
+  feed banner.
+
+When adding a new action: fire `showError`/`handleApiError` on failure and a success toast on
+success — never a new inline box.
 
 ---
 
@@ -96,26 +123,30 @@ Data states:
 
 - Lessons render with category, coach, time; `scheduleBetweenDates` called once on mount.
 - All five lesson states render side by side in one week.
-- Server failure (HTTP 500) → error box containing `HTTP 500`, grid still renders.
+- Server failure (HTTP 500) → `onError('HTTP 500 …', 'Load schedule')` (toast channel), grid still renders.
 - Empty week → `No sessions found for this day.` + exactly 7 day chips.
 - `filterLocationId` filters lessons by `locations_box.id`.
 - Lessons with `status !== 'active'` are never rendered (the real-API filter the mock once broke).
 
 Interactions (each asserts the client call **and** the resulting UI transition after refetch):
 
-- `Join` → `subscribeToLesson({ schedule_id, membership_user_id })` → row flips to `Leave`.
+- `Join` → `subscribeToLesson({ schedule_id, membership_user_id })` → row flips to `Leave`,
+  `onFeedback('subscribed', lesson)` fires.
 - `Join` fails 400 → `onError('This class is full…', 'Join "Joinable Class"')` (message + context).
 - `Join` fails 429 → rate-limit message from `createErrorHandler`.
-- `Leave` → `unsubscribeFromLesson({ schedule_user_id: <user_booked id>, schedule_id })` → row flips to `Join`.
-- `Waitlist` on full lesson → `joinStandby` → row shows `Pending`.
-- `Pending` → `leaveStandby({ schedule_stand_by_id: <user_in_standby id> })` → row shows `Waitlist`.
+- `Leave` → `unsubscribeFromLesson({ schedule_user_id: <user_booked id>, schedule_id })` → row flips
+  to `Join`, `onFeedback('unsubscribed', lesson)`.
+- `Waitlist` on full lesson → `joinStandby` → row shows `Pending`, `onFeedback('standby-joined', …)`.
+- `Pending` → `leaveStandby({ schedule_stand_by_id: <user_in_standby id> })` → row shows `Waitlist`,
+  `onFeedback('standby-left', …)`.
 - Locked lesson → `Locked` disabled, `Auto` fires `onAutoSignupToggle`, no subscribe happens.
 
 ### `LoginPage` (`LoginPage.test.tsx`, 7 tests)
 
 - MFA mode (default): submit disabled without email; code request → 4-digit input appears;
   `onMfaLogin` receives `{ type, value, code, id }`.
-- MFA rejected (400) → `Incorrect MFA code.` shown; code-request failure → friendly retry message.
+- MFA rejected (400) → `Incorrect MFA code.` toast; code-request failure → friendly retry toast.
+  (Rendered inside `ErrorProvider`, so the assertions run against the real toast viewport.)
 - Password mode: switch link, `onLogin({ email, password })`.
 - 512 → `Incorrect login details.`; 429 → lockout countdown `Please try again in…`, email input
   and submit disabled. (`localStorage` is cleared between tests — lockout persists there.)
@@ -138,7 +169,13 @@ Interactions (each asserts the client call **and** the resulting UI transition a
   `Waitlist` instead of `Accept` when full, `Pending` when already on standby,
   busy set disables both buttons, and each action fires with the full invitation object.
 
-### Integration (`arbox.test.ts` + `smoke.test.ts`, 14 tests)
+### `Toasts` (`Toasts.test.tsx`, 6 tests)
+
+- Success/error/info toasts render with their message; error shows its `context` line.
+- Manual dismiss via the close button; auto-dismiss after 3 s (success) / 6 s (error).
+- Stack caps at 4 visible toasts, dropping the oldest.
+
+### Integration (`arbox.test.ts` + `smoke.test.ts`, 18 tests)
 
 - Auth: password login returns tokens; MFA request → login round-trip; bad MFA session → 400;
   no token → 401.
@@ -149,6 +186,13 @@ Interactions (each asserts the client call **and** the resulting UI transition a
   `schedule_stand_by` → leave → back to 0.
 - `getUserClasses` returns only lessons with `user_booked !== 0`.
 - Profile / memberships / locations / feed fetch; feed dismiss; friend invite (loose JSON body).
+- Forced behaviors (`/__test/behavior`): a forced subscribe fails with the chosen status and
+  Arbox-shaped `messageToUser` body, is consumed after `times` calls, rejects unknown ops, and is
+  cleared by `resetMock()`.
+- Baked-in trap lessons: each `Trap:` lesson (Sunday column) fails its action with the documented
+  status (400 says-full, 400 cannot-cancel, 500 waitlist, 429 rate-limit), inviting Tamar (id 78)
+  fails with 500, and `GET /__test/traps` lists them. Natural-lesson hunting filters traps out via
+  `isTrapLesson()`.
 
 ### Intentionally not tested
 
@@ -198,7 +242,15 @@ once:
 - **Compare date portions, never full ISO strings against `YYYY-MM-DD`** —
   `'2026-12-07' >= '2026-12-07T00:00:00Z'` is false (prefix rule).
 - **Placebo state must be reachable by the SPA**: anything the weekly grid should show must sit
-  inside the current Sunday-start week.
+  inside the current Sunday-start week — on *any* run day. Saturday has no lessons and Fridays are
+  short, so the forced full-class placement needs the week-aware fallbacks in `data.js`.
+- **Placebo values must come from the HAR, not invention**: `enable_registration_time` is 72 for
+  most lessons and 0 for ~1 in 6 (HAR distribution) — a made-up 24 once locked nearly the whole
+  schedule. Fill ratios stay in the real range (~15–90%), and the user's own bookings stay a
+  realistic handful (2), not one per day.
+- **Action endpoints honor `POST /__test/behavior`** (ops `subscribe`, `unsubscribe`, `joinStandby`,
+  `leaveStandby`, `invite`): new action endpoints must check `consumeBehavior(op)` first so error
+  toasts stay testable visually.
 - If you change semantics, add or update an **integration test** pinning them — that's the layer
   whose job it is to catch drift between client and server.
 

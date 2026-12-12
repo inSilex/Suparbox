@@ -15,6 +15,13 @@ function renderPage(fake: FakeArbox, props: Record<string, unknown> = {}) {
       membershipsError={null}
       selectedMembershipId={7001}
       onMembershipChange={vi.fn()}
+      onLeaveLesson={async (l) => {
+        // Mirror App's wiring: the page delegates leaving to the shared
+        // bookings-hook implementation.
+        if (typeof l.user_booked === 'number') {
+          await fake.unsubscribeFromLesson({ schedule_user_id: l.user_booked, schedule_id: l.id })
+        }
+      }}
       onError={onError}
       {...props}
     />
@@ -58,11 +65,13 @@ describe('WeeklySchedulePage — data states', () => {
     expect(within(g).getByText('Past Class')).toBeInTheDocument()
   })
 
-  it('shows an error box when the schedule request fails', async () => {
+  it('surfaces schedule fetch failures through the onError toast channel', async () => {
     const fake = new FakeArbox([])
     fake.scheduleBetweenDates.mockRejectedValue({ status: 500, url: 'https://mock.local/x' })
-    const { container } = renderPage(fake)
-    expect(await screen.findByText(/HTTP 500/)).toBeInTheDocument()
+    const { container, onError } = renderPage(fake)
+    await waitFor(() => {
+      expect(onError).toHaveBeenCalledWith(expect.stringContaining('HTTP 500'), 'Load schedule')
+    })
     expect(container.querySelector('[class*="weekGrid"]')).toBeInTheDocument()
   })
 
@@ -99,7 +108,8 @@ describe('WeeklySchedulePage — data states', () => {
 describe('WeeklySchedulePage — interactions', () => {
   it('Join subscribes and the lesson flips to Leave', async () => {
     const fake = new FakeArbox([fx.joinable()])
-    const { container } = renderPage(fake)
+    const onFeedback = vi.fn()
+    const { container } = renderPage(fake, { onFeedback })
     const g = grid(container)
     await within(g).findByText('Joinable Class')
 
@@ -107,6 +117,9 @@ describe('WeeklySchedulePage — interactions', () => {
 
     await waitFor(() => {
       expect(fake.subscribeToLesson).toHaveBeenCalledWith({ schedule_id: 1001, membership_user_id: 7001 })
+    })
+    await waitFor(() => {
+      expect(onFeedback).toHaveBeenCalledWith('subscribed', expect.objectContaining({ id: 1001 }))
     })
     await waitFor(() => {
       expect(within(rowIn(g, 'Joinable Class')).getByRole('button', { name: 'Leave' })).toBeInTheDocument()
@@ -132,7 +145,8 @@ describe('WeeklySchedulePage — interactions', () => {
 
   it('Leave unsubscribes with the schedule-user id', async () => {
     const fake = new FakeArbox([fx.booked()])
-    const { container } = renderPage(fake)
+    const onFeedback = vi.fn()
+    const { container } = renderPage(fake, { onFeedback })
     const g = grid(container)
     await within(g).findByText('Booked Class')
 
@@ -143,13 +157,40 @@ describe('WeeklySchedulePage — interactions', () => {
       expect(fake.unsubscribeFromLesson).toHaveBeenCalledWith({ schedule_user_id: 501003, schedule_id: 1003 })
     })
     await waitFor(() => {
+      expect(onFeedback).toHaveBeenCalledWith('unsubscribed', expect.objectContaining({ id: 1003 }))
+    })
+    await waitFor(() => {
       expect(within(rowIn(g, 'Booked Class')).getByRole('button', { name: 'Join' })).toBeInTheDocument()
     })
   })
 
+  it('Leave failure surfaces the error and fires no success feedback', async () => {
+    const fake = new FakeArbox([fx.booked()])
+    const onFeedback = vi.fn()
+    const { container, onError } = renderPage(fake, {
+      onLeaveLesson: async () => {
+        throw apiError(400, 'Too late to cancel. Please contact the studio.')
+      },
+      onFeedback,
+    })
+    const g = grid(container)
+    await within(g).findByText('Booked Class')
+
+    await userEvent.click(within(rowIn(g, 'Booked Class')).getByRole('button', { name: 'Leave' }))
+
+    await waitFor(() => {
+      expect(onError).toHaveBeenCalledWith(
+        'Too late to cancel. Please contact the studio.',
+        'Leave "Booked Class"'
+      )
+    })
+    expect(onFeedback).not.toHaveBeenCalled()
+  })
+
   it('Waitlist on a full lesson joins standby and shows Pending', async () => {
     const fake = new FakeArbox([fx.full()])
-    const { container } = renderPage(fake)
+    const onFeedback = vi.fn()
+    const { container } = renderPage(fake, { onFeedback })
     const g = grid(container)
     await within(g).findByText('Full Class')
 
@@ -159,13 +200,17 @@ describe('WeeklySchedulePage — interactions', () => {
       expect(fake.joinStandby).toHaveBeenCalledWith({ schedule_id: 1002, membership_user_id: 7001 })
     })
     await waitFor(() => {
+      expect(onFeedback).toHaveBeenCalledWith('standby-joined', expect.objectContaining({ id: 1002 }))
+    })
+    await waitFor(() => {
       expect(within(rowIn(g, 'Full Class')).getByRole('button', { name: 'Pending' })).toBeInTheDocument()
     })
   })
 
   it('Pending lesson leaves the waitlist with the standby entry id', async () => {
     const fake = new FakeArbox([fx.onStandby()])
-    const { container } = renderPage(fake)
+    const onFeedback = vi.fn()
+    const { container } = renderPage(fake, { onFeedback })
     const g = grid(container)
     await within(g).findByText('Standby Class')
 
@@ -173,6 +218,9 @@ describe('WeeklySchedulePage — interactions', () => {
 
     await waitFor(() => {
       expect(fake.leaveStandby).toHaveBeenCalledWith({ schedule_stand_by_id: 601004 })
+    })
+    await waitFor(() => {
+      expect(onFeedback).toHaveBeenCalledWith('standby-left', expect.objectContaining({ id: 1004 }))
     })
     await waitFor(() => {
       expect(within(rowIn(g, 'Standby Class')).getByRole('button', { name: 'Waitlist' })).toBeInTheDocument()

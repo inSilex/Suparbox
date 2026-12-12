@@ -1,7 +1,8 @@
 // Integration tests: the real spa client talking to the real mock server.
 // Component state-matrix tests live in src/ui/__tests__ (stub client).
 import { describe, it, expect, beforeEach } from 'vitest'
-import { makeClient, resetMock, weekLessons, currentWeekRange } from './helpers'
+import { makeClient, resetMock, weekLessons, currentWeekRange, setBehavior, getBehaviors, isTrapLesson, MOCK_URL } from './helpers'
+import type { ArboxLesson } from '../api/types'
 
 beforeEach(resetMock)
 
@@ -50,7 +51,7 @@ describe('schedule + booking lifecycle', () => {
     const client = makeClient()
     const { from, to } = currentWeekRange()
     const { data: lessons } = await client.scheduleBetweenDates({ from, to, locations_box_id: null, boxes_id: 1 })
-    const open = lessons.find((l) => (l.free ?? 0) > 0 && l.user_booked === 0 && l.user_in_standby === 0)
+    const open = lessons.find((l) => (l.free ?? 0) > 0 && l.user_booked === 0 && l.user_in_standby === 0 && !isTrapLesson(l))
     expect(open).toBeDefined()
 
     // book
@@ -74,7 +75,7 @@ describe('schedule + booking lifecycle', () => {
     const client = makeClient()
     const { from, to } = currentWeekRange()
     const { data: lessons } = await client.scheduleBetweenDates({ from, to, locations_box_id: null, boxes_id: 1 })
-    const fullLesson = lessons.find((l) => (l.free ?? 0) === 0 && l.user_in_standby === 0)
+    const fullLesson = lessons.find((l) => (l.free ?? 0) === 0 && l.user_in_standby === 0 && !isTrapLesson(l))
     expect(fullLesson).toBeDefined()
 
     await expect(
@@ -97,7 +98,7 @@ describe('schedule + booking lifecycle', () => {
     const client = makeClient()
     const { from, to } = currentWeekRange()
     const { data: lessons } = await client.scheduleBetweenDates({ from, to, locations_box_id: null, boxes_id: 1 })
-    const open = lessons.find((l) => (l.free ?? 0) > 0 && l.user_booked === 0)!
+    const open = lessons.find((l) => (l.free ?? 0) > 0 && l.user_booked === 0 && !isTrapLesson(l))!
     await client.subscribeToLesson({ schedule_id: open.id, membership_user_id: 7001 })
 
     const { data: mine } = await client.getUserClasses({
@@ -143,5 +144,143 @@ describe('feed, memberships and misc endpoints', () => {
     const booked = lessons.find((l) => l.user_booked !== 0) ?? lessons[0]
     const res = await client.inviteFriend({ schedule_id: booked.id, friend_users_id: 77 })
     expect(res).toBeDefined()
+  })
+})
+
+describe('baked-in trap lessons (guaranteed failure modes)', () => {
+  // Traps live on each Sunday (dayIndex 6, 13, 20, 27 of the Monday-anchored
+  // grid). Fetch two weeks past the current Sunday-start week to reach them.
+  async function trapLessons() {
+    const { from } = currentWeekRange()
+    const to = new Date(new Date(from).getTime() + 20 * 86400000).toISOString()
+    const { data: lessons } = await makeClient().scheduleBetweenDates({ from, to, locations_box_id: null, boxes_id: 1 })
+    return lessons.filter(isTrapLesson)
+  }
+  const byName = (lessons: ArboxLesson[], name: string) =>
+    lessons.find((l) => l.box_categories?.name === name)
+
+  it('every trap lesson is served in the schedule with a recognizable name', async () => {
+    const traps = await trapLessons()
+    expect(traps.length).toBeGreaterThanOrEqual(4)
+    expect(byName(traps, 'Trap: Shows Space, Says Full')).toBeDefined()
+    expect(byName(traps, 'Trap: Cannot Cancel')).toBeDefined()
+    expect(byName(traps, 'Trap: Waitlist Broken')).toBeDefined()
+    expect(byName(traps, 'Trap: Rate Limited')).toBeDefined()
+  })
+
+  it('Shows-Space trap rejects the join even though free > 0', async () => {
+    const traps = await trapLessons()
+    const lesson = byName(traps, 'Trap: Shows Space, Says Full')!
+    expect((lesson.free ?? 0)).toBeGreaterThan(0) // the whole point: looks joinable
+    await expect(
+      makeClient().subscribeToLesson({ schedule_id: lesson.id, membership_user_id: 7001 })
+    ).rejects.toMatchObject({ status: 400 })
+  })
+
+  it('Cannot-Cancel trap rejects leaving a booked lesson', async () => {
+    const traps = await trapLessons()
+    const booked = traps.find((l) => l.box_categories?.name === 'Trap: Cannot Cancel' && l.user_booked !== 0)
+    expect(booked).toBeDefined() // pre-booked by the mock's initial state
+    await expect(
+      makeClient().unsubscribeFromLesson({ schedule_user_id: booked!.user_booked as number, schedule_id: booked!.id })
+    ).rejects.toMatchObject({ status: 400 })
+  })
+
+  it('Waitlist-Broken trap rejects joining standby on a full lesson', async () => {
+    const traps = await trapLessons()
+    const lesson = byName(traps, 'Trap: Waitlist Broken')!
+    expect(lesson.free).toBe(0)
+    await expect(
+      makeClient().joinStandby({ schedule_id: lesson.id, membership_user_id: 7001 })
+    ).rejects.toMatchObject({ status: 500 })
+  })
+
+  it('Rate-Limited trap rejects subscribing with 429', async () => {
+    const traps = await trapLessons()
+    const lesson = byName(traps, 'Trap: Rate Limited')!
+    await expect(
+      makeClient().subscribeToLesson({ schedule_id: lesson.id, membership_user_id: 7001 })
+    ).rejects.toMatchObject({ status: 429 })
+  })
+
+  it('inviting the trap friend (Tamar) always fails with 500', async () => {
+    const traps = await trapLessons()
+    await expect(
+      makeClient().inviteFriend({ schedule_id: traps[0].id, friend_users_id: 78 })
+    ).rejects.toMatchObject({ status: 500 })
+  })
+
+  it('GET /__test/traps lists the traps for discovery', async () => {
+    const res = await fetch(`${MOCK_URL}/__test/traps`)
+    const body = await res.json()
+    expect(Array.isArray(body.traps)).toBe(true)
+    expect(body.traps.length).toBeGreaterThanOrEqual(4)
+    expect(body.traps[0]).toMatchObject({ id: expect.any(Number), category: expect.stringContaining('Trap:') })
+  })
+})
+
+describe('forced behaviors (mock test controls)', () => {
+  async function openLesson() {
+    const { from, to } = currentWeekRange()
+    const { data: lessons } = await makeClient().scheduleBetweenDates({ from, to, locations_box_id: null, boxes_id: 1 })
+    return lessons.find((l) => (l.free ?? 0) > 0 && l.user_booked === 0 && !isTrapLesson(l))!
+  }
+
+  it('forces the next subscribe to fail, then consumes the behavior', async () => {
+    const lesson = await openLesson()
+    await setBehavior({ op: 'subscribe', status: 429, message: 'Mock-forced rate limit.' })
+
+    const client = makeClient()
+    await expect(
+      client.subscribeToLesson({ schedule_id: lesson.id, membership_user_id: 7001 })
+    ).rejects.toMatchObject({ status: 429 })
+
+    // one-shot by default: the next attempt succeeds normally
+    const res = await client.subscribeToLesson({ schedule_id: lesson.id, membership_user_id: 7001 })
+    expect(res).toBeDefined()
+  })
+
+  it('times > 1 keeps forcing until exhausted', async () => {
+    const lesson = await openLesson()
+    await setBehavior({ op: 'subscribe', status: 500, times: 2 })
+
+    const client = makeClient()
+    await expect(
+      client.subscribeToLesson({ schedule_id: lesson.id, membership_user_id: 7001 })
+    ).rejects.toMatchObject({ status: 500 })
+    expect(await getBehaviors()).toHaveLength(1) // one left
+    await expect(
+      client.subscribeToLesson({ schedule_id: lesson.id, membership_user_id: 7001 })
+    ).rejects.toMatchObject({ status: 500 })
+    expect(await getBehaviors()).toHaveLength(0) // exhausted
+    await client.subscribeToLesson({ schedule_id: lesson.id, membership_user_id: 7001 }) // succeeds
+  })
+
+  it('forced errors carry the Arbox messageToUser shape', async () => {
+    const lesson = await openLesson()
+    await setBehavior({ op: 'subscribe', status: 400, message: 'Class full by force.' })
+    const client = makeClient()
+    try {
+      await client.subscribeToLesson({ schedule_id: lesson.id, membership_user_id: 7001 })
+      throw new Error('should have rejected')
+    } catch (e) {
+      const err = e as { bodyText?: string }
+      expect(err.bodyText).toContain('Class full by force.')
+      expect(JSON.parse(err.bodyText!).error.messageToUser[0].message).toBe('Class full by force.')
+    }
+  })
+
+  it('rejects unknown ops and clears via reset', async () => {
+    const res = await fetch(`${MOCK_URL}/__test/behavior`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ op: 'fly' }),
+    })
+    expect(res.status).toBe(400)
+
+    await setBehavior({ op: 'invite', status: 429 })
+    expect(await getBehaviors()).toHaveLength(1)
+    await resetMock()
+    expect(await getBehaviors()).toHaveLength(0)
   })
 })

@@ -92,28 +92,38 @@ export function useBookings(client: ArboxClient | null) {
     }
   }, [client])
 
-  const unsubscribeFromLesson = useCallback(async (scheduleUserId: number, scheduleId: number): Promise<void> => {
+  // Single implementation of "leave a lesson", used by both the weekly
+  // schedule view and the bookings view. Takes the whole lesson so the
+  // schedule-user id extraction lives in exactly one place.
+  const unsubscribeFromLesson = useCallback(async (lesson: ArboxLesson): Promise<void> => {
     if (!client) return
+    // Real API semantics: user_booked is the schedule-user id when booked, 0 otherwise
+    const scheduleUserId = typeof lesson.user_booked === 'number' ? lesson.user_booked : null
+    if (!scheduleUserId) return
+
     try {
-      await client.unsubscribeFromLesson({ schedule_user_id: scheduleUserId, schedule_id: scheduleId })
-
-      // Clean up sync state when leaving a lesson
-      try {
-        await deleteMapping(scheduleId)
-        await unmarkLessonUnsynced(scheduleId)
-      } catch (e) {
-        console.warn('[useBookings] Failed to clean up sync state:', e)
-      }
-
-      // Remove from synced set if present
-      setSyncedLessonIds(prev => {
-        const next = new Set(prev)
-        next.delete(scheduleId)
-        return next
-      })
+      await client.unsubscribeFromLesson({ schedule_user_id: scheduleUserId, schedule_id: lesson.id })
     } catch (e) {
-      console.warn('[useBookings] Failed to unsubscribe from lesson:', e)
+      // Rethrow so callers surface the failure (error toast) — never resolve
+      // on failure, or the UI shows a false "Left …" confirmation.
+      console.warn('[useBookings] Failed to leave lesson:', e)
+      throw e
     }
+
+    // Clean up sync state when leaving a lesson (best-effort)
+    try {
+      await deleteMapping(lesson.id)
+      await unmarkLessonUnsynced(lesson.id)
+    } catch (e) {
+      console.warn('[useBookings] Failed to clean up sync state:', e)
+    }
+
+    // Remove from synced set if present
+    setSyncedLessonIds(prev => {
+      const next = new Set(prev)
+      next.delete(lesson.id)
+      return next
+    })
   }, [client])
 
   return {

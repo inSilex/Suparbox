@@ -1,5 +1,5 @@
-import { createContext, useContext, useState, useCallback } from 'react'
-import componentStyles from '../styles/components.module.css'
+import { createContext, useCallback, useContext } from 'react'
+import { ToastProvider, useToast } from './Toasts'
 
 export interface AppError {
   message: string
@@ -7,59 +7,49 @@ export interface AppError {
 }
 
 interface ErrorContextValue {
-  error: AppError | null
-  dismissError: () => void
+  /** Show an error as a fixed-position toast (the app-wide error feedback mechanism). */
   showError: (message: string, context?: string) => void
 }
 
 const ErrorContext = createContext<ErrorContextValue>({
-  error: null,
-  dismissError: () => {},
-  showError: () => {}
+  showError: () => {},
 })
 
 export function useAppError() {
   return useContext(ErrorContext)
 }
 
+function ErrorBridge({ children }: { children: React.ReactNode }) {
+  const { showToast } = useToast()
+  const showError = useCallback(
+    (message: string, context?: string) => showToast('error', message, context),
+    [showToast]
+  )
+  return <ErrorContext.Provider value={{ showError }}>{children}</ErrorContext.Provider>
+}
+
+/**
+ * App-wide error feedback. Wraps ToastProvider so every consumer of
+ * `useAppError().showError` (and `createErrorHandler`) surfaces errors as
+ * fixed-position toasts instead of inline boxes scattered across pages.
+ */
 export function ErrorProvider({ children }: { children: React.ReactNode }) {
-  const [error, setError] = useState<AppError | null>(null)
-
-  const dismissError = useCallback(() => {
-    setError(null)
-  }, [])
-
-  const showError = useCallback((message: string, context?: string) => {
-    setError({ message, context })
-  }, [])
-
   return (
-    <ErrorContext.Provider value={{ error, dismissError, showError }}>
-      {children}
-    </ErrorContext.Provider>
+    <ToastProvider>
+      <ErrorBridge>{children}</ErrorBridge>
+    </ToastProvider>
   )
 }
 
-export function AppErrorDisplay() {
-  const { error, dismissError } = useAppError()
-
-  if (!error) return null
-
-  return (
-    <div className={componentStyles.errorBox}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
-        <p style={{ margin: 0, lineHeight: 1.5 }}>{error.message}</p>
-        <button onClick={dismissError} style={{ flexShrink: 0, background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text)', fontSize: '16px', padding: '4px 8px' }}>✕</button>
-      </div>
-    </div>
-  )
-}
-
+/**
+ * Maps an Arbox API error to a user-facing message and forwards it to
+ * `showError` with an action context label (e.g. `Join "Yoga"`).
+ */
 export function createErrorHandler(showError: (msg: string, ctx?: string) => void) {
   return {
     handleApiError: useCallback((e: unknown, context: string) => {
       const err = e as Partial<{ message: string; status: number; bodyText: string }> & { message?: string }
-      
+
       if (err?.status === 401 || err?.status === 403) {
         showError('Authentication expired. Please log in again.', context)
       } else if (err?.status === 429) {

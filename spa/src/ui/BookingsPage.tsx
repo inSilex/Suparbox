@@ -53,7 +53,6 @@ export function BookingsPage(props: {
     return ids
   }, [friends, currentUserId])
 
-  const [bookingError, setBookingError] = useState<string | null>(null)
 
   const filtered = lessons.filter(l => showHistory ? true : (l.past === 0 || l.past === false))
 
@@ -227,15 +226,6 @@ export function BookingsPage(props: {
           )}
         </div >
       </div >
-
-      {bookingError && (
-        <div className={componentStyles.errorBox}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
-            <p style={{ margin: 0, lineHeight: 1.5 }}>{bookingError}</p>
-            <button onClick={() => setBookingError(null)} style={{ flexShrink: 0, background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text)', fontSize: '16px', padding: '4px 8px' }}>✕</button>
-          </div>
-        </div>
-      )}
 
       {/* Sessions */}
       <div className={bookingsStyles.section}>

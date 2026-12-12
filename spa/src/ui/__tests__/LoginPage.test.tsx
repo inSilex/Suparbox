@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { LoginPage } from '../LoginPage'
+import { ErrorProvider } from '../AppErrorDisplay'
 import { apiError } from '../../test/fakeClient'
 
 function renderLogin(overrides: Partial<Parameters<typeof LoginPage>[0]> = {}) {
@@ -11,7 +12,12 @@ function renderLogin(overrides: Partial<Parameters<typeof LoginPage>[0]> = {}) {
     onMfaLogin: vi.fn(async () => undefined),
     ...overrides,
   }
-  render(<LoginPage {...props} />)
+  // ErrorProvider mounts the toast viewport — transient errors surface there now.
+  render(
+    <ErrorProvider>
+      <LoginPage {...props} />
+    </ErrorProvider>
+  )
   return props
 }
 

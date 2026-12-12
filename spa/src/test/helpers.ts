@@ -15,6 +15,26 @@ export async function resetMock() {
   if (!res.ok) throw new Error(`Mock reset failed: ${res.status}`)
 }
 
+/**
+ * Force the next N calls of an action to fail on the mock server (test control).
+ * ops: subscribe | unsubscribe | joinStandby | leaveStandby | invite
+ */
+export async function setBehavior(behavior: { op: string; status?: number; message?: string; times?: number }) {
+  const res = await fetch(`${MOCK_URL}/__test/behavior`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(behavior),
+  })
+  if (!res.ok) throw new Error(`Mock behavior set failed: ${res.status}`)
+}
+
+/** Current forced behaviors on the mock server. */
+export async function getBehaviors(): Promise<Array<{ op: string; status: number; message: string; times: number }>> {
+  const res = await fetch(`${MOCK_URL}/__test/behavior`)
+  const json = await res.json()
+  return json.data
+}
+
 function isoDate(d: Date) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
@@ -36,6 +56,15 @@ export async function weekLessons(): Promise<ArboxLesson[]> {
   const { from, to } = currentWeekRange()
   const res = await client.scheduleBetweenDates({ from, to, locations_box_id: null, boxes_id: 1 })
   return res.data
+}
+
+/**
+ * True for baked-in "trap" lessons (category starts with "Trap:"). These are
+ * deliberately unrealistic failure-mode fixtures; tests must exclude them when
+ * hunting for natural lessons (see mock-server/src/data.js TRAP_DEFS).
+ */
+export function isTrapLesson(l: ArboxLesson): boolean {
+  return (l.box_categories?.name ?? '').startsWith('Trap:')
 }
 
 export function nextFutureDay(offsetDays = 1): string {
