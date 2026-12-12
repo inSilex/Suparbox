@@ -1,0 +1,246 @@
+/* ── Connections page ── */
+.connectionsHeader {
+  max-width: 800px;
+  margin: 0 auto 24px;
+}
+
+.connectionsTitle {
+  color: var(--text-h);
+  font-size: 20px;
+  margin: 0 0 4px;
+}
+
+.connectionsSubtitle {
+  font-size: 13px;
+  color: var(--text);
+  margin: 0;
+}
+
+/* ── Service cards ──
+   Each external service is one card: identity + live status in the header,
+   its controls in the expandable body. New services are added as sibling
+   cards in ConnectionsPage. */
+.serviceList {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 800px;
+  margin: 0 auto;
+}
+
+.serviceCard {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--bg) 98%, #ffffff 2%);
+  padding: 16px 20px;
+}
+
+.serviceCardHeader {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.serviceIcon {
+  width: 22px;
+  height: 22px;
+  color: #4285f4;
+  flex-shrink: 0;
+}
+
+.serviceIdentity {
+  flex: 1;
+  min-width: 0;
+}
+
+.serviceName {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-h);
+  margin: 0;
+}
+
+.serviceTagline {
+  font-size: 12px;
+  color: var(--text);
+  margin: 2px 0 0;
+  opacity: 0.8;
+}
+
+/* ── Status indicator (header, always visible) ── */
+.serviceStatus {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--text);
+  flex-shrink: 0;
+}
+
+.statusDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.statusDotPulse {
+  animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: .5; }
+}
+
+.serviceToggle {
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 4px;
+  color: var(--text);
+  opacity: 0.5;
+  transition: opacity 0.15s ease;
+  flex-shrink: 0;
+}
+
+.serviceToggle:hover {
+  opacity: 1;
+}
+
+/* ── Expandable body ── */
+.serviceBody {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.serviceDetails {
+  font-size: 13px;
+  color: var(--text);
+  line-height: 1.5;
+  margin: 0 0 14px;
+}
+
+.serviceActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.serviceActions > label {
+  margin-left: auto;
+}
+
+/* ── Notes & alerts (moved from the Bookings sync section) ── */
+.syncNote {
+  font-size: 12px;
+  color: #ef4444;
+  margin: 0 0 12px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.syncNote::before {
+  content: '';
+  width: 14px;
+  height: 14px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23ef4444'%3E%3Cpath d='M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z'/%3E%3C/svg%3E") center/contain no-repeat;
+}
+
+/* Informational note for "Google sync not configured in this
+   environment" — muted, not an error. */
+.syncConfigNote {
+  font-size: 12px;
+  color: var(--text);
+  margin: 0;
+  line-height: 1.5;
+}
+
+.syncConfigNote code {
+  font-size: 11px;
+}
+
+/* Expired/failed-session alert with Reconnect / Dismiss options —
+   unmistakably an error: red accent edge, tinted surface, warning icon. */
+.syncAlert {
+  border: 1px solid rgba(239, 68, 68, 0.4);
+  border-left: 3px solid #ef4444;
+  background: rgba(239, 68, 68, 0.1);
+  border-radius: 8px;
+  padding: 12px 14px;
+  margin: 0 0 14px;
+}
+
+.syncAlertText {
+  font-size: 13px;
+  color: var(--text-h);
+  line-height: 1.5;
+  margin: 0 0 10px;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.syncAlertText::before {
+  content: '';
+  flex-shrink: 0;
+  width: 15px;
+  height: 15px;
+  margin-top: 1px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23ef4444'%3E%3Cpath d='M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z'/%3E%3C/svg%3E") center/contain no-repeat;
+}
+
+.syncAlertActions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* ── Compact service buttons ── */
+.btnConnect,
+.btnDisconnect,
+.btnGreen {
+  padding: 6px 12px;
+  font-size: 13px;
+  border-radius: 6px;
+}
+
+.btnConnect {
+  background-color: #4285f4;
+  color: white;
+}
+
+.btnDisconnect {
+  background-color: rgba(239, 68, 68, 0.1);
+  color: #ef4444;
+  border: 1px solid rgba(239, 68, 68, 0.2);
+}
+
+.btnGreen {
+  background-color: #22c55e;
+  color: white;
+}
+
+.btnGreen:hover:not(:disabled) {
+  background-color: #16a34a;
+}
+
+/* ── Custom checkbox ── */
+.customCheckbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--text);
+}
+
+.customCheckbox input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: #22c55e;
+  cursor: pointer;
+}

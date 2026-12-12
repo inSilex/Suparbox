@@ -4,6 +4,7 @@ import { MenuBar } from './MenuBar'
 import { LoginPage } from './LoginPage'
 import { WeeklySchedulePage } from './WeeklySchedulePage'
 import { BookingsPage } from './BookingsPage'
+import { ConnectionsPage } from './ConnectionsPage'
 import { NewsPage } from './NewsPage'
 import { useAuth } from '../hooks/useAuth'
 import { useFeed } from '../hooks/useFeed'
@@ -11,7 +12,7 @@ import { useBookings } from '../hooks/useBookings'
 import { useSync } from '../hooks/useSync'
 import { useInvitations } from '../hooks/useInvitations'
 import { LoadingOverlay } from './LoadingOverlay'
-import { AppTabBar } from './AppTabBar'
+import { AppTabBar, type AppTab } from './AppTabBar'
 import type { ArboxLesson } from '../api/arbox'
 import { useAppError, ErrorProvider, createErrorHandler } from './AppErrorDisplay'
 import { useToast } from './Toasts'
@@ -89,7 +90,7 @@ function AppInner() {
     boxesId, refreshShellData, onLogout,
   } = auth
 
-  const [activeTab, setActiveTab] = useState<'schedule' | 'bookings' | 'news'>('schedule')
+  const [activeTab, setActiveTab] = useState<AppTab>('schedule')
   const [scheduleLoading, setScheduleLoading] = useState(true)
   const [syncCompleteAt, setSyncCompleteAt] = useState<number | null>(null)
   const [scheduleKey, setScheduleKey] = useState(0)
@@ -288,10 +289,10 @@ function AppInner() {
   useEffect(() => {
     if (sync.oauthSuccess && !oauthSuccessShownRef.current) {
       showToast('success', sync.oauthSuccess)
-      // Bring the user to the Bookings tab: syncJustConnected expands the
-      // sync section there, so the Connected state and controls are
+      // Bring the user to the Connections tab: syncJustConnected expands the
+      // Google Calendar card there, so the Connected state and controls are
       // immediately visible after the OAuth round-trip.
-      setActiveTab('bookings')
+      setActiveTab('connections')
       oauthSuccessShownRef.current = true
     }
   }, [sync.oauthSuccess, showToast])
@@ -569,6 +570,17 @@ function AppInner() {
               actionBusy={bookings.bookingBusy}
               onRefresh={() => boxesId && bookings.fetchUserClasses(boxesId)}
               googleConnected={!!sync.googleToken}
+              friends={profile?.friend_connection ?? undefined}
+              currentUserId={profile?.id}
+              onInviteFriend={handleInviteFriend}
+              autoSignupLessons={Array.from(autoSignupLessons.values())}
+              onRemoveAutoSignup={(id) => { const l = autoSignupLessons.get(id); if (l) handleAutoSignupToggle(l.lesson) }}
+            />
+          </div>
+
+          <div className={activeTab === 'connections' ? '' : layoutStyles.hiddenTab}>
+            <ConnectionsPage
+              googleConnected={!!sync.googleToken}
               googleConfigured={sync.googleConfigured}
               onConnectGoogle={handleConnectGoogle}
               onManualSync={handleManualSync}
@@ -580,11 +592,6 @@ function AppInner() {
               onToggleSyncOnLaunch={sync.toggleSyncOnLaunch}
               syncJustConnected={!!sync.oauthSuccess}
               onDismissSyncError={handleDismissSyncError}
-              friends={profile?.friend_connection ?? undefined}
-              currentUserId={profile?.id}
-              onInviteFriend={handleInviteFriend}
-              autoSignupLessons={Array.from(autoSignupLessons.values())}
-              onRemoveAutoSignup={(id) => { const l = autoSignupLessons.get(id); if (l) handleAutoSignupToggle(l.lesson) }}
             />
           </div>
 

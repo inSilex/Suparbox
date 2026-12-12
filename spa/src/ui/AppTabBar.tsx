@@ -1,9 +1,11 @@
 import tabBarStyles from '../styles/tabs.module.css'
 import type { ArboxLesson } from '../api/arbox'
 
+export type AppTab = 'schedule' | 'bookings' | 'connections' | 'news'
+
 interface AppTabBarProps {
-  activeTab: 'schedule' | 'bookings' | 'news'
-  setActiveTab: (tab: 'schedule' | 'bookings' | 'news') => void
+  activeTab: AppTab
+  setActiveTab: (tab: AppTab) => void
   userClassesLoaded: boolean
   boxesId: number | null
   fetchUserClasses: (id: number) => Promise<ArboxLesson[]>
@@ -45,6 +47,13 @@ export function AppTabBar({
           }}
         >
           Bookings
+        </button>
+        <button
+          className={`${tabBarStyles.tabBtn} ${activeTab === 'connections' ? tabBarStyles.tabBtnActive : ''}`}
+          aria-current={activeTab === 'connections' ? 'page' : undefined}
+          onClick={() => setActiveTab('connections')}
+        >
+          Connections
         </button>
         <button
           className={`${tabBarStyles.tabBtn} ${activeTab === 'news' ? tabBarStyles.tabBtnActive : ''} ${newsUnreadCount ? tabBarStyles.tabBtnHasUnread : ''}`}

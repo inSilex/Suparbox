@@ -228,9 +228,9 @@ describe('Google Calendar sync error surfacing', () => {
     const viewport = document.querySelector('[role="status"]')
     expect(viewport?.textContent).toMatch(/Google Calendar connected/i)
 
-    // The user is brought to the Bookings tab with the sync section expanded,
-    // so the Connected state and controls are immediately visible.
-    expect(screen.getByRole('button', { name: 'Bookings' })).toHaveAttribute('aria-current', 'page')
+    // The user is brought to the Connections tab with the Google Calendar
+    // card expanded, so the Connected state and controls are visible.
+    expect(screen.getByRole('button', { name: 'Connections' })).toHaveAttribute('aria-current', 'page')
     expect(await screen.findByRole('button', { name: 'Sync now' })).toBeInTheDocument()
   })
 
