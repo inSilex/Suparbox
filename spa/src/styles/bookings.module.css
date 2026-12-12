@@ -379,13 +379,13 @@
 }
 
 /* Feed items (club news + lesson invitations) surfaced as "new" this
-   session: one short, subtle blink — a single accent-tint pulse. The
-   resting background comes from --blink-rest so invitation cards (which
-   sit on --accent-bg) don't flicker to the news-card background while
-   the animation runs. */
+   session: one short, subtle blink — a single warm-amber pulse with a
+   thin ring. The resting background comes from --blink-rest so
+   invitation cards (which sit on --accent-bg) don't flicker to the
+   news-card background while the animation runs. */
 .feedItemFresh {
   --blink-rest: var(--bg-card);
-  border-color: var(--accent-border);
+  border-color: var(--fresh-border);
   animation: feedItemBlink 1.2s ease-in-out 1;
 }
 
@@ -400,7 +400,7 @@
   }
   50% {
     background: var(--fresh-blink-bg);
-    box-shadow: 0 0 0 3px var(--fresh-blink-ring);
+    box-shadow: 0 0 0 1px var(--fresh-blink-ring);
   }
 }
 

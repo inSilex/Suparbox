@@ -172,11 +172,11 @@ production builds. Without the parameter, re-test by clearing both localStorage
 keys (or `localStorage.clear()`) and reloading.
 
 The blink itself: fresh cards (news and lesson invitations alike) pulse once
-toward the accent color and back — a single 1.2s cycle
-(`--fresh-blink-bg`/`--fresh-blink-ring` in `global.css`). It plays for
-everyone, `prefers-reduced-motion` included — a color tint pulse involves no
-movement. Note the small card slide on hover is a separate, unrelated effect
-(`.bookingCard:hover`).
+in a soft warm amber and back — a single 1.2s cycle with a thin 1px ring
+(`--fresh-blink-*` in `global.css`; amber, deliberately not the app accent).
+It plays for everyone, `prefers-reduced-motion` included — a color tint pulse
+involves no movement. Note the small card slide on hover is a separate,
+unrelated effect (`.bookingCard:hover`).
 
 ## UI feedback convention (toasts)
 

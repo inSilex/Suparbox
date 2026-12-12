@@ -8,8 +8,12 @@
   --accent: #aa3bff;
   --accent-bg: rgba(170, 59, 255, 0.1);
   --accent-border: rgba(170, 59, 255, 0.5);
-  --fresh-blink-bg: rgba(170, 59, 255, 0.3);
-  --fresh-blink-ring: rgba(170, 59, 255, 0.6);
+  /* One-shot "new feed item" pulse (news + lesson invitations): a soft
+     warm amber — deliberately NOT the app accent, whose purple read as
+     too intense at the peak. Thin 1px ring, gentle tint. */
+  --fresh-blink-bg: rgba(217, 119, 6, 0.16);
+  --fresh-blink-ring: rgba(217, 119, 6, 0.35);
+  --fresh-border: rgba(217, 119, 6, 0.45);
   --social-bg: rgba(244, 243, 236, 0.5);
   --shadow:
     rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
@@ -43,8 +47,9 @@
     --accent: #c084fc;
     --accent-bg: rgba(192, 132, 252, 0.15);
     --accent-border: rgba(192, 132, 252, 0.5);
-    --fresh-blink-bg: rgba(192, 132, 252, 0.35);
-    --fresh-blink-ring: rgba(192, 132, 252, 0.65);
+    --fresh-blink-bg: rgba(251, 191, 36, 0.18);
+    --fresh-blink-ring: rgba(251, 191, 36, 0.4);
+    --fresh-border: rgba(251, 191, 36, 0.5);
     --social-bg: rgba(47, 48, 58, 0.5);
     --shadow:
       rgba(0, 0, 0, 0.4) 0 10px 15px -3px, rgba(0, 0, 0, 0.25) 0 4px 6px -2px;
