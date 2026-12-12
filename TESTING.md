@@ -86,6 +86,33 @@ suite runs.
 
 ---
 
+## Successful lesson sync (happy path, dev server)
+
+Verified end-to-end in a real browser against the mock Arbox server + the
+in-browser Google mock:
+
+1. `npm run dev:mock-app` (mock Arbox server + SPA), then open
+   `http://localhost:5173/?googleMock=ok` and log in.
+2. **Book a lesson first** — the mock schedule seeds no pre-booked lessons,
+   and syncing only operates on the user's bookings. The current week is
+   usually in the past (the generator starts at this week's Monday), so use
+   **Schedule → Next week → Join** on a lesson.
+3. **Connections → Connect Google** — simulated consent, lands connected
+   (green dot).
+4. Sync either way:
+   - **Bookings tab → Sync** on a booked lesson: creates the calendar event
+     (`POST …/calendars/<id>/events`) and the button flips to **Unsync**.
+   - Or **Connections → Sync now**: syncs all still-unsynced bookings and
+     shows **Sync complete**. Lessons already synced individually are
+     skipped (reconcile is idempotent — no duplicate events).
+5. Inspect what actually happened: `__suparboxGoogleDevMock.callsTo('/events')`
+   lists every mocked Google call with method and URL.
+
+Note: "Sync now" with zero booked lessons makes **no API calls at all** —
+nothing to sync, no error. That is expected, not a broken mock.
+
+---
+
 ## Local Google sync simulation (dev server)
 
 The same mock the test suite uses can run in a real browser, so the full sync
