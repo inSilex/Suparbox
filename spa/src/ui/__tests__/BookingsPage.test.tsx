@@ -93,6 +93,11 @@ describe('BookingsPage — Google sync error alert', () => {
     const alert = screen.getByRole('alert')
     expect(alert).toHaveTextContent(/Google Calendar sync failed/i)
 
+    // The alert replaces the connect affordances in the error state —
+    // no "need to connect" note, no separate Connect button.
+    expect(screen.queryByText(/need to connect your Google account/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Connect Google' })).not.toBeInTheDocument()
+
     await userEvent.click(screen.getByRole('button', { name: 'Reconnect' }))
     expect(onConnect).toHaveBeenCalled()
 

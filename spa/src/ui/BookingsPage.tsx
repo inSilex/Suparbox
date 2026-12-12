@@ -141,7 +141,7 @@ export function BookingsPage(props: {
         {!sectionCollapsed && (
           <>
             <p className={bookingsStyles.syncDescription}>Automatically sync your Arbox bookings to Google Calendar. Upcoming sessions will appear as calendar events, and cancelled classes will be removed.</p>
-            {!googleConnected && (
+            {!googleConnected && syncStatus !== 'error' && (
               <p className={bookingsStyles.syncNote}>You need to connect your Google account first before any syncing can happen.</p>
             )}
             {syncStatus === 'error' && (
@@ -181,12 +181,16 @@ export function BookingsPage(props: {
           ) : (
             <>
               {!googleConnected ? (
-                <button
-                  className={`${componentStyles.btn} ${bookingsStyles.btnConnect}`}
-                  onClick={onConnectGoogle}
-                >
-                  Connect Google
-                </button>
+                // In the error state the alert above owns the actions
+                // (Reconnect / Dismiss) — no separate Connect button.
+                syncStatus !== 'error' && (
+                  <button
+                    className={`${componentStyles.btn} ${bookingsStyles.btnConnect}`}
+                    onClick={onConnectGoogle}
+                  >
+                    Connect Google
+                  </button>
+                )
               ) : (
                 <>
                   <div className={bookingsStyles.syncStatus}>
