@@ -57,6 +57,7 @@ the mock server (this also clears any forced behaviors).
 | `spa/src/test/fakeClient.ts` | `FakeArbox` — in-memory stub client with mutable lesson state, plus `apiError(status, message)` to build client-shaped error objects (`{ status, url, bodyText }` with an Arbox `messageToUser` body). |
 | `spa/src/test/fixtures.ts` | One lesson factory per UI state (`makeLesson` + `joinable`, `full`, `booked`, `onStandby`, `past`, `locked`). |
 | `spa/src/test/helpers.ts` | `makeClient()` (real client → mock server), `resetMock()`, `weekLessons()`, `currentWeekRange()` (Sunday-start ISO range, same as the SPA sends), `setBehavior()` / `getBehaviors()` (force action endpoints to fail via `/__test/behavior`), `isTrapLesson()` (excludes baked-in trap lessons when hunting natural ones). |
+| `spa/src/test/googleMock.ts` | `installGoogleMock({ refresh, exchange, events })` — fetch-level mock of every Google endpoint the app calls (`oauth2.googleapis.com` token/revoke, `www.googleapis.com/calendar/v3`). Scenarios: `refresh`/`exchange` `'ok' \| 'invalid-session'` (400 `invalid_grant`), `events` `'ok' \| 'auth-error'` (401 `authError`). The handle records every call (`callsTo(fragment)`) so tests can assert the real code paths were driven. Restore with `vi.unstubAllGlobals()`. |
 | `spa/src/test/globalSetup.ts` | Boots/tears down the mock server for the whole run. |
 | `spa/src/test/setup.ts` | jest-dom + fake-indexeddb + RTL cleanup after each test. |
 
@@ -97,9 +98,11 @@ uses one mechanism: a fixed-position toast stack (`spa/src/ui/Toasts.tsx`, rende
   `WeeklySchedulePage`'s `onFeedback(kind, lesson)` prop and `App` builds the message.
 - Toasts auto-dismiss (success 3 s, error 6 s, info 4 s), stack up to 4, and can be dismissed
   manually. `context` renders as a small secondary line (the action label, e.g. `Join "Yoga"`).
+- Google Calendar sync errors (auto-sync failure, OAuth failures, lesson sync/unsync, manual sync,
+  disconnect) are toasts too — the old blocking `SyncErrorModal` was removed; lesson-specific errors
+  carry their label via `context` (`Sync "Yoga"`).
 - Deliberately **not** toasts: the login lockout countdown (persistent page state),
-  `SyncErrorModal` / `AutoSignupResultModal` (blocking dialogs with structured content), and the
-  feed banner.
+  `AutoSignupResultModal` (blocking dialog with structured content), and the feed banner.
 
 When adding a new action: fire `showError`/`handleApiError` on failure and a success toast on
 success — never a new inline box.
@@ -180,6 +183,16 @@ Interactions (each asserts the client call **and** the resulting UI transition a
 - Success/error/info toasts render with their message; error shows its `context` line.
 - Manual dismiss via the close button; auto-dismiss after 3 s (success) / 6 s (error).
 - Stack caps at 4 visible toasts, dropping the oldest.
+
+### Google Calendar sync errors (`googleSyncUi.test.tsx`, 2 tests)
+
+Renders the real `App` with the app-shell hooks stubbed but `useSync`, `syncStorage`
+(fake-indexeddb) and the toast system real; only the network is mocked (`googleMock`). Covers the
+reported invalid-stored-session bug: expired access + refresh tokens in IndexedDB + auto-sync on →
+page load must surface the "access expired" error as a **toast** (asserted inside the toast
+viewport, modal explicitly absent), and likewise a failed OAuth code exchange. Seeding note: the
+OAuth exchange writes the access token under the `'access_token'` literal but the refresh token
+under `GOOGLE_REFRESH_TOKEN_KEY` — the fixtures mirror those exact keys.
 
 ### Integration (`arbox.test.ts` + `smoke.test.ts`, 18 tests)
 

@@ -12,7 +12,6 @@ import { useSync } from '../hooks/useSync'
 import { useInvitations } from '../hooks/useInvitations'
 import { LoadingOverlay } from './LoadingOverlay'
 import { AppTabBar } from './AppTabBar'
-import { SyncErrorModal } from './SyncErrorModal'
 import type { ArboxLesson } from '../api/arbox'
 import { useAppError, ErrorProvider, createErrorHandler } from './AppErrorDisplay'
 import { useToast } from './Toasts'
@@ -92,7 +91,6 @@ function AppInner() {
 
   const [activeTab, setActiveTab] = useState<'schedule' | 'bookings' | 'news'>('schedule')
   const [scheduleLoading, setScheduleLoading] = useState(true)
-  const [syncError, setSyncError] = useState<{ message: string; lesson: ArboxLesson | null }>({ message: '', lesson: null })
   const [syncCompleteAt, setSyncCompleteAt] = useState<number | null>(null)
   const [scheduleKey, setScheduleKey] = useState(0)
   const [autoSignupLessons, setAutoSignupLessons] = useState<Map<number, AutoSignupEntry>>(new Map())
@@ -256,10 +254,6 @@ function AppInner() {
 
   const autoSignupIds = useMemo(() => new Set(autoSignupLessons.keys()), [autoSignupLessons])
 
-  function dismissSyncError() {
-    setSyncError({ message: '', lesson: null })
-  }
-
   // Initialize domain-specific hooks
   const feed = useFeed(profile ? client : null)
   const bookings = useBookings(profile ? client : null)
@@ -278,15 +272,15 @@ function AppInner() {
   const fetchUserClassesRef = useRef(bookings.fetchUserClasses)
   useEffect(() => { fetchUserClassesRef.current = bookings.fetchUserClasses }, [])
 
-  // Surface OAuth errors from the sync hook into the modal (only once)
+  // Surface OAuth errors from the sync hook as toasts (only once)
   const oauthShownRef = useRef(false)
   
   useEffect(() => {
     if (sync.oauthError && !oauthShownRef.current) {
-      setSyncError({ message: sync.oauthError, lesson: null })
+      showError(sync.oauthError, 'Google Calendar')
       oauthShownRef.current = true
     }
-  }, [sync.oauthError])
+  }, [sync.oauthError, showError])
 
   // Surface startup errors into the global error display
   useEffect(() => {
@@ -336,10 +330,11 @@ function AppInner() {
         setSyncCompleteAt(Date.now())
       } catch (e: any) {
         console.error('Auto-sync failed:', e)
-        setSyncError({ message: e?.message || 'Auto-sync failed. Some lessons could not be synced to Google Calendar.', lesson: null })
+        showError(e?.message || 'Auto-sync failed. Some lessons could not be synced to Google Calendar.', 'Google Calendar')
       }
     }, 500)
     return () => clearTimeout(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sync.syncOnLaunch, sync.googleToken, sync.arboxCalendarId, bookings.userClassesLoaded, bookings.userClasses.length])
 
   // Clear sync complete indicator after 5 seconds
@@ -368,8 +363,9 @@ function AppInner() {
         bookings.setSyncedLessonIds(prev => new Set([...prev, ...synced]))
       }
     } catch (e: any) {
-      setSyncError({ message: e.message || 'Failed to sync lesson', lesson })
       console.error('Lesson sync failed:', e)
+      const name = lesson?.box_categories?.name
+      showError(e.message || 'Failed to sync lesson', name ? `Sync "${name}"` : 'Google Calendar')
     }
   }
 
@@ -383,7 +379,8 @@ function AppInner() {
       })
     } catch (e: any) {
       console.error('Unsync failed:', e)
-      setSyncError({ message: e?.message || 'Failed to unsync lesson', lesson })
+      const name = lesson?.box_categories?.name
+      showError(e?.message || 'Failed to unsync lesson', name ? `Unsync "${name}"` : 'Google Calendar')
     }
   }
 
@@ -402,8 +399,8 @@ function AppInner() {
       }
       setSyncCompleteAt(Date.now())
     } catch (e: any) {
-      setSyncError({ message: e.message || 'Manual sync failed', lesson: null })
       console.error('Sync failed:', e)
+      showError(e.message || 'Manual sync failed', 'Google Calendar')
     }
   }
 
@@ -411,7 +408,7 @@ function AppInner() {
     try {
       await sync.disconnectGoogle()
     } catch (e: any) {
-      setSyncError({ message: e.message || 'Failed to disconnect Google Calendar', lesson: null })
+      showError(e.message || 'Failed to disconnect Google Calendar', 'Google Calendar')
     }
   }
 
@@ -499,14 +496,6 @@ function AppInner() {
             newsUnreadCount={feed.unreadCount}
             inviteCount={invitations.scheduleInvitations.length || undefined}
           />
-
-          {syncError.message && (
-            <SyncErrorModal
-              message={syncError.message}
-              lesson={syncError.lesson}
-              onClose={dismissSyncError}
-            />
-          )}
 
           <div className={activeTab === 'schedule' ? '' : layoutStyles.hiddenTab}>
             <WeeklySchedulePage

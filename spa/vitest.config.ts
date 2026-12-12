@@ -5,6 +5,12 @@ import react from '@vitejs/plugin-react'
 // present, and the app build config stays untouched.
 export default defineConfig({
   plugins: [react()],
+  // Same globals the app build injects (vite.config.ts), with dummy values —
+  // Google-facing code atob()s these; tests mock the network, not the ids.
+  define: {
+    __GOOGLE_CLIENT_ID__: JSON.stringify(Buffer.from('test-google-client-id').toString('base64')),
+    __GOOGLE_CLIENT_SECRET__: JSON.stringify(Buffer.from('test-google-client-secret').toString('base64')),
+  },
   test: {
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
