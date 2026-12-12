@@ -379,29 +379,47 @@
 }
 
 /* News items surfaced as "new" this session (arrived since the last launch):
-   a short glow pulse draws the eye, and the pill marks them until dismissed
-   or the session ends. */
+   a slow bright blink draws the eye — the card tints toward the accent
+   color and back, a few times. The static accent border remains for
+   reduced-motion users (no animation, still visibly marked). */
 .newsItemFresh {
   border-color: var(--accent-border);
-  animation: newsFreshGlow 1.5s ease-in-out 3;
+  animation: newsFreshBlink 1.8s ease-in-out 3;
 }
 
-@keyframes newsFreshGlow {
-  0%, 100% { box-shadow: 0 0 0 0 transparent; }
-  50% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 30%, transparent); }
+@keyframes newsFreshBlink {
+  0%, 100% {
+    background: var(--bg-card);
+    box-shadow: 0 0 0 0 transparent;
+  }
+  50% {
+    background: color-mix(in srgb, var(--accent) 16%, transparent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 55%, transparent);
+  }
 }
 
-.newsFreshPill {
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--accent);
-  background: var(--accent-bg);
-  border: 1px solid var(--accent-border);
-  border-radius: 999px;
-  padding: 2px 8px;
-  white-space: nowrap;
+/* Compact ghost close button for news items — deliberately much smaller
+   than the shared .btn/.bookingActionBtn action buttons. */
+.newsDismissBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.newsDismissBtn:hover {
+  background: rgba(239, 68, 68, 0.12);
+  color: #ef4444;
 }
 
 @media (prefers-reduced-motion: reduce) {

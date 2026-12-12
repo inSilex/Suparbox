@@ -73,9 +73,9 @@ describe('NewsPage — visibility states', () => {
     expect(screen.getByText('All caught up')).toBeInTheDocument()
   })
 
-  it('marks fresh news with a New pill and the fresh class', () => {
+  it('marks fresh news with the fresh class only (no pill)', () => {
     renderNews({ messages: [newsItem(3, 'Fresh drop'), newsItem(4, 'Older item')], freshNewsIds: [3] })
-    expect(screen.getAllByText('New')).toHaveLength(1)
+    expect(screen.queryByText('New')).not.toBeInTheDocument()
     const fresh = screen.getByText('Fresh drop').closest('div')
     expect(fresh?.className).toMatch(/newsItemFresh/)
     const older = screen.getByText('Older item').closest('div')
@@ -84,7 +84,7 @@ describe('NewsPage — visibility states', () => {
 
   it('dismiss fires onDismissNews with the item id', async () => {
     const { onDismissNews } = renderNews({ messages: [newsItem(5)] })
-    await userEvent.click(screen.getByRole('button', { name: '✕' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Dismiss news' }))
     expect(onDismissNews).toHaveBeenCalledWith(5)
   })
 

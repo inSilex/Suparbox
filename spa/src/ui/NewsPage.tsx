@@ -19,8 +19,8 @@ export function NewsPage(props: {
   const { messages, invitations, dismissedNewsIds, freshNewsIds, onDismissNews, onAcceptInvite, onJoinStandbyInvite, onDismissInvite, inviteBusy, friends = [], currentUserId } = props
 
   // News stays visible until the user explicitly dismisses it. `freshNewsIds`
-  // only marks items that arrived since the last launch — they get the
-  // "new" glow/animation during this session.
+  // only marks items that arrived since the last launch — they get a slow
+  // bright blink during this session to draw the eye.
   const visibleNews = messages.filter(m => !dismissedNewsIds.includes(m.id))
 
   function getFriendIds(): Set<number> {
@@ -53,7 +53,7 @@ export function NewsPage(props: {
   const friendIds = getFriendIds()
 
   return (
-    <div style={{ maxWidth: 720, margin: '0 auto', padding: '16px 24px' }}>
+    <div style={{ maxWidth: 720, margin: '0 auto', padding: '16px 24px', display: 'flex', flexDirection: 'column', gap: 12 }}>
       {invitations.map(inv => {
         const fc = inv.friend_connection
         const inviter = fc?.friend_user || fc?.user
@@ -133,9 +133,9 @@ export function NewsPage(props: {
               <b>{m.box?.name || 'Club News'}:</b> {m.subject || 'New update available'}
             </span>
             <div className={bookingsStyles.bookingActions}>
-              {isNew && <span className={bookingsStyles.newsFreshPill}>New</span>}
               <button
-                className={`${componentStyles.btn} ${bookingsStyles.bookingActionBtn} ${componentStyles.btnUnsubscribe}`}
+                className={bookingsStyles.newsDismissBtn}
+                aria-label="Dismiss news"
                 onClick={() => onDismissNews(m.id)}
               >
                 ✕

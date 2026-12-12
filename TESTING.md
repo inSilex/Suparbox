@@ -152,7 +152,7 @@ localStorage flag, and the production bundle contains none of it (verified by
 ## News freshness & auto-open (dev server)
 
 Fresh club news and friend invitations open the app directly on the News tab — once
-per item — with a "New" pill and a glow pulse. The News tab badge counts only friend
+per item — with a slow bright blink on the card. The News tab badge counts only friend
 requests (invitations); news is informational and never badges. State lives in
 localStorage:
 
@@ -258,7 +258,7 @@ Interactions (each asserts the client call **and** the resulting UI transition a
 
 - No messages + no invitations → renders nothing (null).
 - News shows subject + club; dismissed ids are hidden; all-dismissed shows `All caught up`.
-- Fresh items (in `freshNewsIds`) get a `New` pill + the `newsItemFresh` class; older items get neither.
+- Fresh items (in `freshNewsIds`) get the `newsItemFresh` class (slow bright blink animation); older items get neither.
 - Dismiss (✕) → `onDismissNews(id)`.
 - Invitations: inviter name (`Invited by …`), `Accept` + `Dismiss` for open lessons,
   `Waitlist` instead of `Accept` when full, `Pending` when already on standby,

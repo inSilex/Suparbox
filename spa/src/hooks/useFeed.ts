@@ -7,7 +7,7 @@ export function useFeed(client: ArboxClient | null) {
   const [dismissedNewsIds, setDismissedNewsIds] = useState<number[]>(() => getSeenMessages())
   const [scheduleInvitations, setScheduleInvitationsState] = useState<ArboxScheduleInvitation[]>([])
   // Items considered "new" during this session — the ones that trigger the
-  // auto-open of the News tab and the "new" glow/animation. Kept in memory so
+  // auto-open of the News tab and the "new" blink animation. Kept in memory so
   // that marking them notified in localStorage doesn't kill the animation
   // immediately after it started.
   const [freshNewsIds, setFreshNewsIds] = useState<number[]>([])
