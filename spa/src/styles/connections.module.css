@@ -174,29 +174,72 @@
   margin: 0 0 14px;
 }
 
-.syncAlertText {
-  font-size: 13px;
-  color: var(--text-h);
-  line-height: 1.5;
-  margin: 0 0 10px;
+.syncAlertTitle {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-h);
+  margin: 0 0 6px;
 }
 
-.syncAlertText::before {
+.syncAlertTitle::before {
   content: '';
   flex-shrink: 0;
-  width: 15px;
-  height: 15px;
-  margin-top: 1px;
+  width: 16px;
+  height: 16px;
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23ef4444'%3E%3Cpath d='M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z'/%3E%3C/svg%3E") center/contain no-repeat;
+}
+
+.syncAlertText {
+  font-size: 14px;
+  color: var(--text);
+  line-height: 1.55;
+  margin: 0 0 12px;
 }
 
 .syncAlertActions {
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
+}
+
+/* Compact alert action buttons. The shared .btn (12×18px padding) is sized
+   for primary page CTAs and looks oversized inside an alert; both buttons
+   share identical metrics — only the fill differs (primary vs secondary). */
+.alertBtn {
+  padding: 7px 14px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-h);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.2;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, filter 0.15s ease;
+}
+
+.alertBtn:hover {
+  background: rgba(127, 127, 127, 0.14);
+}
+
+.alertBtn:focus-visible {
+  outline: 2px solid #3b82f6;
+  outline-offset: 2px;
+}
+
+.alertBtnPrimary {
+  background: #4285f4;
+  border-color: #4285f4;
+  color: #fff;
+}
+
+.alertBtnPrimary:hover {
+  background: #4285f4;
+  filter: brightness(1.1);
 }
 
 /* ── Compact service buttons ── */

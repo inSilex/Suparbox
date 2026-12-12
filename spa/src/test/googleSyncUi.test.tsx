@@ -307,7 +307,10 @@ describe('Google Calendar sync error surfacing', () => {
 
     // The sync section is collapsed by default — expand to reach Disconnect.
     await userEvent.click(screen.getByTitle('Show details'))
-    await userEvent.click(screen.getByRole('button', { name: 'Disconnect Google Calendar' }))
+    // The connected controls only appear once the stored session has loaded;
+    // wait for them instead of assuming load timing (racy otherwise).
+    const disconnectBtn = await screen.findByRole('button', { name: 'Disconnect Google Calendar' }, { timeout: 8000 })
+    await userEvent.click(disconnectBtn)
 
     await screen.findByText(/Google Calendar disconnected/i, {}, { timeout: 8000 })
   })

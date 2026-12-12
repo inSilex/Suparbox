@@ -164,15 +164,15 @@ function GoogleCalendarService({
           )}
           {syncStatus === 'error' && (
             <div className={connectionsStyles.syncAlert} role="alert">
+              <p className={connectionsStyles.syncAlertTitle}>Google Calendar sync failed</p>
               <p className={connectionsStyles.syncAlertText}>
-                Google Calendar sync failed — your Google session may have expired or been
-                revoked. Reconnect to resume syncing, or dismiss to permanently clear the
-                stored credentials (the error will not come back until you reconnect).
+                Your Google session may have expired or been revoked. Reconnect to resume
+                syncing, or dismiss to permanently clear the stored credentials.
               </p>
               <div className={connectionsStyles.syncAlertActions}>
                 {onConnect && (
                   <button
-                    className={`${componentStyles.btn} ${connectionsStyles.btnConnect}`}
+                    className={`${connectionsStyles.alertBtn} ${connectionsStyles.alertBtnPrimary}`}
                     onClick={onConnect}
                   >
                     Reconnect
@@ -180,7 +180,7 @@ function GoogleCalendarService({
                 )}
                 {onDismissSyncError && (
                   <button
-                    className={`${componentStyles.btn} ${componentStyles.btnGhost}`}
+                    className={connectionsStyles.alertBtn}
                     onClick={onDismissSyncError}
                   >
                     Dismiss
