@@ -84,6 +84,14 @@
   flex-shrink: 0;
 }
 
+.serviceStatusLabel {
+  /* line-height: 1 makes the label's box hug the glyphs, so the status dot
+     (centered by the flex container) aligns with the text in every browser.
+     As a bare text node the label inherited a much larger line-height and
+     became an anonymous flex item whose centering rendered inconsistently. */
+  line-height: 1;
+}
+
 .statusDotPulse {
   animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
 }

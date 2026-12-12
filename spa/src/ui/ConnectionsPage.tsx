@@ -133,7 +133,9 @@ function GoogleCalendarService({
             className={`${connectionsStyles.statusDot} ${status.pulse ? connectionsStyles.statusDotPulse : ''}`}
             style={{ backgroundColor: status.color }}
           ></span>
-          {status.label}
+          {/* Explicit span + line-height: 1 (see .serviceStatusLabel) keeps
+              the dot optically centered with the text in every browser. */}
+          <span className={connectionsStyles.serviceStatusLabel}>{status.label}</span>
         </div>
         <button
           className={connectionsStyles.serviceToggle}
