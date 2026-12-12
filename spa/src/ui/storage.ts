@@ -54,6 +54,9 @@ export function setLoginLockout(lockout: LoginLockout | null) {
   }
 }
 
+// Ids of news items the user explicitly dismissed (the ✕ on the News tab).
+// Historical note: this key used to be called "seen" — the meaning is the
+// same, dismissed items simply stop being displayed.
 const SEEN_MESSAGES_KEY = 'suparbox.seen.messages.v1'
 
 export function getSeenMessages(): number[] {
@@ -72,6 +75,36 @@ export function saveSeenMessages(ids: number[]) {
     localStorage.setItem(SEEN_MESSAGES_KEY, JSON.stringify(ids))
   } catch (e) {
     console.warn('[storage] Failed to save seen messages:', e)
+  }
+}
+
+// Feed item ids we have already surfaced to the user (they triggered the
+// one-time auto-open of the News tab): club news and friend invitations.
+// Prevents the same item from auto-opening the app or animating as "new"
+// on every launch. Ids are pruned when the backend stops returning them.
+const NOTIFIED_FEED_KEY = 'suparbox.feed.notified.v1'
+
+export type NotifiedFeedIds = { news: number[]; invites: number[] }
+
+export function getNotifiedFeedIds(): NotifiedFeedIds {
+  try {
+    const raw = localStorage.getItem(NOTIFIED_FEED_KEY)
+    if (!raw) return { news: [], invites: [] }
+    const parsed = JSON.parse(raw)
+    return {
+      news: Array.isArray(parsed?.news) ? parsed.news : [],
+      invites: Array.isArray(parsed?.invites) ? parsed.invites : [],
+    }
+  } catch {
+    return { news: [], invites: [] }
+  }
+}
+
+export function saveNotifiedFeedIds(ids: NotifiedFeedIds) {
+  try {
+    localStorage.setItem(NOTIFIED_FEED_KEY, JSON.stringify(ids))
+  } catch (e) {
+    console.warn('[storage] Failed to save notified feed ids:', e)
   }
 }
 

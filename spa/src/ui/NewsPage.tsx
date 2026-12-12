@@ -6,7 +6,8 @@ import bookingsStyles from '../styles/bookings.module.css'
 export function NewsPage(props: {
   messages: ArboxBoxMessage[]
   invitations: ArboxScheduleInvitation[]
-  seenIds: number[]
+  dismissedNewsIds: number[]
+  freshNewsIds: number[]
   onDismissNews: (id: number) => void
   onAcceptInvite: (inv: ArboxScheduleInvitation) => void
   onJoinStandbyInvite: (inv: ArboxScheduleInvitation) => void
@@ -15,9 +16,12 @@ export function NewsPage(props: {
   friends?: ArboxFriendConnection[]
   currentUserId?: number
 }) {
-  const { messages, invitations, seenIds, onDismissNews, onAcceptInvite, onJoinStandbyInvite, onDismissInvite, inviteBusy, friends = [], currentUserId } = props
+  const { messages, invitations, dismissedNewsIds, freshNewsIds, onDismissNews, onAcceptInvite, onJoinStandbyInvite, onDismissInvite, inviteBusy, friends = [], currentUserId } = props
 
-  const unseenNews = messages.filter(m => !seenIds.includes(m.id))
+  // News stays visible until the user explicitly dismisses it. `freshNewsIds`
+  // only marks items that arrived since the last launch — they get the
+  // "new" glow/animation during this session.
+  const visibleNews = messages.filter(m => !dismissedNewsIds.includes(m.id))
 
   function getFriendIds(): Set<number> {
     if (!friends || !currentUserId) return new Set()
@@ -121,23 +125,27 @@ export function NewsPage(props: {
         )
       })}
 
-      {unseenNews.map(m => (
-        <div key={`news-${m.id}`} className={`${bookingsStyles.bookingCard}`}>
-          <span style={{ flex: 1, color: 'var(--text-h)', fontSize: 14 }}>
-            <b>{m.box?.name || 'Club News'}:</b> {m.subject || 'New update available'}
-          </span>
-          <div className={bookingsStyles.bookingActions}>
-            <button
-              className={`${componentStyles.btn} ${bookingsStyles.bookingActionBtn} ${componentStyles.btnUnsubscribe}`}
-              onClick={() => onDismissNews(m.id)}
-            >
-              ✕
-            </button>
+      {visibleNews.map(m => {
+        const isNew = freshNewsIds.includes(m.id)
+        return (
+          <div key={`news-${m.id}`} className={`${bookingsStyles.bookingCard}${isNew ? ` ${bookingsStyles.newsItemFresh}` : ''}`}>
+            <span style={{ flex: 1, color: 'var(--text-h)', fontSize: 14 }}>
+              <b>{m.box?.name || 'Club News'}:</b> {m.subject || 'New update available'}
+            </span>
+            <div className={bookingsStyles.bookingActions}>
+              {isNew && <span className={bookingsStyles.newsFreshPill}>New</span>}
+              <button
+                className={`${componentStyles.btn} ${bookingsStyles.bookingActionBtn} ${componentStyles.btnUnsubscribe}`}
+                onClick={() => onDismissNews(m.id)}
+              >
+                ✕
+              </button>
+            </div>
           </div>
-        </div>
-      ))}
+        )
+      })}
 
-      {messages.length > 0 && unseenNews.length === 0 && (
+      {messages.length > 0 && visibleNews.length === 0 && (
         <div style={{ textAlign: 'center', padding: 24, opacity: 0.5 }}>All caught up</div>
       )}
     </div>

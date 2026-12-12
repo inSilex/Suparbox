@@ -52,7 +52,7 @@ React presentation layer components.
 - `WeeklySchedulePage.tsx`: Weekly class schedule grid (desktop) / day picker (mobile). Filter lessons by location using a dropdown in the top bar that extracts available locations from lesson data; subscribe/unsubscribe, join/leave standby, toggle auto-signup per lesson.
 - `BookingsPage.tsx`: Current and past bookings with Google Calendar sync controls — connect/disconnect, manual sync, sync-on-launch toggle, per-lesson sync status.
 - `LoginPage.tsx`: Arbox authentication with MFA code flow, password mode fallback, rate-limit backoff UI.
-- `NewsPage.tsx`: Club news messages and friend invitations with accept/dismiss actions.
+- `NewsPage.tsx`: Club news and friend invitations with accept/dismiss actions. Items new since the last launch get a "New" pill and glow, and fresh content auto-opens this tab once (freshness bookkeeping lives in `useFeed.ts` + localStorage).
 - `FriendInviteModal.tsx`: Modal for inviting friends to booked sessions (via React Portal).
 - `SyncErrorModal.tsx`: Modal displayed when Google Calendar sync fails, showing lesson details and error message.
 - `AutoSignupResultModal.tsx`: Displays auto-signup attempt results (success/failure) from the service worker.

@@ -61,8 +61,9 @@ vi.mock('../hooks/useBookings', async () => {
 vi.mock('../hooks/useFeed', () => ({
   useFeed: () => ({
     feedMessages: [],
-    seenIds: [],
-    unreadCount: 0,
+    dismissedNewsIds: [],
+    freshNewsIds: [],
+    freshInviteIds: [],
     onDismissNews: vi.fn(),
     fetchFeed: vi.fn(),
     scheduleInvitations: [],

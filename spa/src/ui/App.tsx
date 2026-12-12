@@ -267,6 +267,20 @@ function AppInner() {
     }
   }, [feed.scheduleInvitations])
 
+  // When the feed brings genuinely new content — unseen club news or a friend
+  // request we haven't surfaced yet — open the app directly on the News tab.
+  // One-shot per session: if the user switches away afterwards, don't yank
+  // them back. useFeed marks the items notified once they're surfaced, so
+  // this fires only on the launch where the content is actually new.
+  const newsAutoOpenedRef = useRef(false)
+  useEffect(() => {
+    if (newsAutoOpenedRef.current) return
+    if (feed.freshNewsIds.length > 0 || feed.freshInviteIds.length > 0) {
+      newsAutoOpenedRef.current = true
+      setActiveTab('news')
+    }
+  }, [feed.freshNewsIds, feed.freshInviteIds])
+
   // Refs to avoid stale closures
   const boxesIdRef = useRef(boxesId)
   useEffect(() => { boxesIdRef.current = boxesId }, [boxesId])
@@ -548,7 +562,6 @@ function AppInner() {
             boxesId={boxesId}
             fetchUserClasses={async (id) => bookings.fetchUserClasses(id)}
             syncCompleteAt={syncCompleteAt}
-            newsUnreadCount={feed.unreadCount}
             inviteCount={invitations.scheduleInvitations.length || undefined}
           />
 
@@ -611,7 +624,8 @@ function AppInner() {
             <NewsPage 
               messages={feed.feedMessages}
               invitations={invitations.scheduleInvitations}
-              seenIds={feed.seenIds}
+              dismissedNewsIds={feed.dismissedNewsIds}
+              freshNewsIds={feed.freshNewsIds}
               onDismissNews={feed.onDismissNews}
               onAcceptInvite={invitations.onAcceptInvite}
               onJoinStandbyInvite={invitations.onJoinStandbyInvite}

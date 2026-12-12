@@ -149,6 +149,22 @@ localStorage flag, and the production bundle contains none of it (verified by
 
 ---
 
+## News freshness & auto-open (dev server)
+
+Fresh club news and friend invitations open the app directly on the News tab — once
+per item — with a "New" pill and a glow pulse. The News tab badge counts only friend
+requests (invitations); news is informational and never badges. State lives in
+localStorage:
+
+- `suparbox.seen.messages.v1` — dismissed news ids (✕); hidden from the News tab.
+- `suparbox.feed.notified.v1` — `{news, invites}` ids already surfaced; suppresses
+  repeat auto-open/animation. Ids are pruned when the backend stops returning them,
+  so a re-appearing item is fresh again.
+
+News stays visible after being surfaced until dismissed — "seen" only suppresses
+auto-open/animation, it never hides. To re-test first-launch behavior, clear both
+keys (or `localStorage.clear()`) and reload.
+
 ## UI feedback convention (toasts)
 
 All **transient** action feedback — sign-up success/failure, leave, waitlist, invites, login errors —
@@ -238,14 +254,25 @@ Interactions (each asserts the client call **and** the resulting UI transition a
 - Friend invite: `Invite` opens the modal, selecting a friend fires
   `onInviteFriend(lesson, friend_users_id)`.
 
-### `NewsPage` (`NewsPage.test.tsx`, 11 tests)
+### `NewsPage` (`NewsPage.test.tsx`, 12 tests)
 
 - No messages + no invitations → renders nothing (null).
-- Unseen news shows subject + club; seen ids are hidden; all-seen shows `All caught up`.
+- News shows subject + club; dismissed ids are hidden; all-dismissed shows `All caught up`.
+- Fresh items (in `freshNewsIds`) get a `New` pill + the `newsItemFresh` class; older items get neither.
 - Dismiss (✕) → `onDismissNews(id)`.
 - Invitations: inviter name (`Invited by …`), `Accept` + `Dismiss` for open lessons,
   `Waitlist` instead of `Accept` when full, `Pending` when already on standby,
   busy set disables both buttons, and each action fires with the full invitation object.
+
+### `useFeed` freshness bookkeeping (`useFeed.test.ts`, 6 tests)
+
+- First fetch marks unseen news and not-yet-notified invitations fresh and records
+  them in `suparbox.feed.notified.v1` (`{news, invites}`).
+- On a later launch the same items are no longer fresh (no auto-open / animation).
+- Dismissed news is excluded from fresh; `dismissNews` persists the id in
+  `suparbox.seen.messages.v1`.
+- Stored ids the backend no longer returns are pruned from both keys; a failed
+  fetch leaves storage untouched.
 
 ### `Toasts` (`Toasts.test.tsx`, 6 tests)
 

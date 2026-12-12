@@ -10,7 +10,6 @@ interface AppTabBarProps {
   boxesId: number | null
   fetchUserClasses: (id: number) => Promise<ArboxLesson[]>
   syncCompleteAt?: number | null
-  newsUnreadCount?: number
   inviteCount?: number
 }
 
@@ -21,7 +20,6 @@ export function AppTabBar({
   boxesId, 
   fetchUserClasses,
   syncCompleteAt,
-  newsUnreadCount,
   inviteCount
 }: AppTabBarProps) {
   const showCheck = syncCompleteAt && (Date.now() - syncCompleteAt < 5000)
@@ -61,7 +59,7 @@ export function AppTabBar({
           Bookings
         </button>
         <button
-          className={`${tabBarStyles.tabBtn} ${activeTab === 'news' ? tabBarStyles.tabBtnActive : ''} ${newsUnreadCount ? tabBarStyles.tabBtnHasUnread : ''}`}
+          className={`${tabBarStyles.tabBtn} ${activeTab === 'news' ? tabBarStyles.tabBtnActive : ''} ${inviteCount ? tabBarStyles.tabBtnHasUnread : ''}`}
           aria-current={activeTab === 'news' ? 'page' : undefined}
           onClick={() => setActiveTab('news')}
         >
@@ -71,11 +69,12 @@ export function AppTabBar({
             <path d="M15 18h-5"/>
             <path d="M10 6h8v4h-8V6Z"/>
           </svg>
+          {/* The badge counts friend requests (invitations) only — those need
+              user action, so they stay visible until acted on. News is
+              informational and auto-surfaces once; it no longer badges. */}
           <span>
             <span style={{ fontWeight: inviteCount && inviteCount > 0 ? 700 : undefined }}>News</span>{inviteCount && inviteCount > 0 ? (
               <span style={{ marginLeft: 4, fontSize: 12, fontWeight: 700 }}>({inviteCount})</span>
-            ) : null}{newsUnreadCount && newsUnreadCount > 0 ? (
-              <span style={{ marginLeft: 4, fontSize: 11 }}>{newsUnreadCount}</span>
             ) : null}
           </span>
         </button>

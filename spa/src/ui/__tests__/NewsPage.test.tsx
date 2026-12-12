@@ -37,7 +37,8 @@ function renderNews(props: Record<string, unknown> = {}) {
     <NewsPage
       messages={[]}
       invitations={[]}
-      seenIds={[]}
+      dismissedNewsIds={[]}
+      freshNewsIds={[]}
       onDismissNews={onDismissNews}
       onAcceptInvite={onAcceptInvite}
       onDismissInvite={onDismissInvite}
@@ -55,21 +56,30 @@ describe('NewsPage — visibility states', () => {
     expect(container.innerHTML).toBe('')
   })
 
-  it('shows unseen news items with subject and club', () => {
+  it('shows news items with subject and club', () => {
     renderNews({ messages: [newsItem(1, 'Pool closed Friday')] })
     expect(screen.getByText(/Pool closed Friday/)).toBeInTheDocument()
     expect(screen.getByText(/Main Club/)).toBeInTheDocument()
   })
 
-  it('hides seen news items', () => {
-    renderNews({ messages: [newsItem(1, 'Old news'), newsItem(2, 'Fresh news')], seenIds: [1] })
+  it('hides dismissed news items', () => {
+    renderNews({ messages: [newsItem(1, 'Old news'), newsItem(2, 'Fresh news')], dismissedNewsIds: [1] })
     expect(screen.queryByText(/Old news/)).not.toBeInTheDocument()
     expect(screen.getByText(/Fresh news/)).toBeInTheDocument()
   })
 
-  it('shows "All caught up" when only seen messages remain', () => {
-    renderNews({ messages: [newsItem(1, 'Read it')], seenIds: [1] })
+  it('shows "All caught up" when all messages are dismissed', () => {
+    renderNews({ messages: [newsItem(1, 'Read it')], dismissedNewsIds: [1] })
     expect(screen.getByText('All caught up')).toBeInTheDocument()
+  })
+
+  it('marks fresh news with a New pill and the fresh class', () => {
+    renderNews({ messages: [newsItem(3, 'Fresh drop'), newsItem(4, 'Older item')], freshNewsIds: [3] })
+    expect(screen.getAllByText('New')).toHaveLength(1)
+    const fresh = screen.getByText('Fresh drop').closest('div')
+    expect(fresh?.className).toMatch(/newsItemFresh/)
+    const older = screen.getByText('Older item').closest('div')
+    expect(older?.className).not.toMatch(/newsItemFresh/)
   })
 
   it('dismiss fires onDismissNews with the item id', async () => {

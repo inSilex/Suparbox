@@ -1,17 +1,24 @@
 import { useState, useCallback, useEffect } from 'react'
 import type { ArboxClient, ArboxBoxMessage, ArboxScheduleInvitation } from '../api/arbox'
-import { saveSeenMessages, getSeenMessages } from '../ui/storage'
+import { saveSeenMessages, getSeenMessages, getNotifiedFeedIds, saveNotifiedFeedIds } from '../ui/storage'
 
 export function useFeed(client: ArboxClient | null) {
   const [feedMessages, setFeedMessages] = useState<ArboxBoxMessage[]>([])
-  const [seenIds, setSeenIds] = useState<number[]>(() => getSeenMessages())
+  const [dismissedNewsIds, setDismissedNewsIds] = useState<number[]>(() => getSeenMessages())
   const [scheduleInvitations, setScheduleInvitationsState] = useState<ArboxScheduleInvitation[]>([])
+  // Items considered "new" during this session — the ones that trigger the
+  // auto-open of the News tab and the "new" glow/animation. Kept in memory so
+  // that marking them notified in localStorage doesn't kill the animation
+  // immediately after it started.
+  const [freshNewsIds, setFreshNewsIds] = useState<number[]>([])
+  const [freshInviteIds, setFreshInviteIds] = useState<number[]>([])
 
   async function fetchFeed(): Promise<void> {
     if (!client) return
     try {
       const res = await client.feed()
-      setFeedMessages(res.boxMessage ?? [])
+      const messages = res.boxMessage ?? []
+      setFeedMessages(messages)
       const topPriorityItems: any[] = (res as any)?.topPriority?.items ?? []
       const invitations: ArboxScheduleInvitation[] = topPriorityItems
         .filter((item: any) => item.action === 'scheduleInvitation')
@@ -60,6 +67,31 @@ export function useFeed(client: ArboxClient | null) {
           } as ArboxScheduleInvitation
         })
       setScheduleInvitationsState(invitations)
+
+      // Freshness bookkeeping:
+      // - news is "fresh" when it is neither dismissed nor already notified;
+      // - invitations (friend requests) are "fresh" when not yet notified.
+      // Fresh content triggers the one-time auto-open of the News tab (App
+      // watches freshNewsIds/freshInviteIds). Once surfaced we record the ids
+      // as notified so the same item doesn't auto-open the app again on the
+      // next launch.
+      const dismissed = getSeenMessages()
+      const notified = getNotifiedFeedIds()
+      const freshNews = messages.filter(m => !dismissed.includes(m.id) && !notified.news.includes(m.id))
+      const freshInvites = invitations.filter(i => !notified.invites.includes(i.id))
+
+      setFreshNewsIds(prev => Array.from(new Set([...prev, ...freshNews.map(m => m.id)])))
+      setFreshInviteIds(prev => Array.from(new Set([...prev, ...freshInvites.map(i => i.id)])))
+
+      // Cleanup: forget stored ids the backend no longer returns, so storage
+      // doesn't grow stale — and an item that comes back is fresh again.
+      const msgIds = new Set(messages.map(m => m.id))
+      const invIds = new Set(invitations.map(i => i.id))
+      saveSeenMessages(dismissed.filter(id => msgIds.has(id)))
+      saveNotifiedFeedIds({
+        news: Array.from(new Set([...notified.news, ...freshNews.map(m => m.id)])).filter(id => msgIds.has(id)),
+        invites: Array.from(new Set([...notified.invites, ...freshInvites.map(i => i.id)])).filter(id => invIds.has(id)),
+      })
     } catch (e) {
       console.error('Failed to fetch feed', e)
     }
@@ -72,15 +104,16 @@ export function useFeed(client: ArboxClient | null) {
   }, [client])
 
   const dismissNews = useCallback(async (id: number) => {
-    const newSeenIds = Array.from(new Set([...seenIds, id]))
-    setSeenIds(newSeenIds)
-    saveSeenMessages(newSeenIds)
-  }, [seenIds])
+    const next = Array.from(new Set([...dismissedNewsIds, id]))
+    setDismissedNewsIds(next)
+    saveSeenMessages(next)
+  }, [dismissedNewsIds])
 
   return {
     feedMessages,
-    seenIds,
-    unreadCount: feedMessages.filter(m => !seenIds.includes(m.id)).length,
+    dismissedNewsIds,
+    freshNewsIds,
+    freshInviteIds,
     onDismissNews: dismissNews,
     fetchFeed,
     scheduleInvitations,
