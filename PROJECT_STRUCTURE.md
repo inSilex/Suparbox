@@ -53,7 +53,6 @@ React presentation layer components.
 - `BookingsPage.tsx`: Current and past bookings with Google Calendar sync controls — connect/disconnect, manual sync, sync-on-launch toggle, per-lesson sync status.
 - `LoginPage.tsx`: Arbox authentication with MFA code flow, password mode fallback, rate-limit backoff UI.
 - `NewsPage.tsx`: Club news messages and friend invitations with accept/dismiss actions.
-- `AnnouncementBanner.tsx`: Horizontal banner showing friend schedule invitations and club news.
 - `FriendInviteModal.tsx`: Modal for inviting friends to booked sessions (via React Portal).
 - `SyncErrorModal.tsx`: Modal displayed when Google Calendar sync fails, showing lesson details and error message.
 - `AutoSignupResultModal.tsx`: Displays auto-signup attempt results (success/failure) from the service worker.
@@ -121,7 +120,7 @@ Shared TypeScript interfaces between the SPA and Cloudflare Worker.
 5. Results are communicated back to the SPA via BroadcastChannel and IndexedDB — displayed in `AutoSignupResultModal.tsx`.
 
 ### Friend Invitations
-Friend schedule invitations arrive through the feed API and are displayed in `AnnouncementBanner.tsx` and on the News page. Users can accept (subscribing them to the lesson) or dismiss them via `useInvitations.ts`.
+Friend schedule invitations arrive through the feed API and are displayed on the News page. Users can accept (subscribing them to the lesson) or dismiss them via `useInvitations.ts`.
 
 ---
 
