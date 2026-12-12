@@ -75,10 +75,19 @@ export function useFeed(client: ArboxClient | null) {
       // watches freshNewsIds/freshInviteIds). Once surfaced we record the ids
       // as notified so the same item doesn't auto-open the app again on the
       // next launch.
+      // Dev-only retest trigger: ?freshMock=1 makes every item the backend
+      // returns count as fresh (dismissed news excepted) and never records it
+      // as notified — so the auto-open + blink replay on every reload while
+      // the parameter is present. Inert in production builds.
+      const freshMock = import.meta.env.DEV &&
+        new URLSearchParams(window.location.search).has('freshMock')
+
       const dismissed = getSeenMessages()
       const notified = getNotifiedFeedIds()
-      const freshNews = messages.filter(m => !dismissed.includes(m.id) && !notified.news.includes(m.id))
-      const freshInvites = invitations.filter(i => !notified.invites.includes(i.id))
+      const freshNews = messages.filter(m =>
+        !dismissed.includes(m.id) && (freshMock || !notified.news.includes(m.id)))
+      const freshInvites = invitations.filter(i =>
+        freshMock || !notified.invites.includes(i.id))
 
       setFreshNewsIds(prev => Array.from(new Set([...prev, ...freshNews.map(m => m.id)])))
       setFreshInviteIds(prev => Array.from(new Set([...prev, ...freshInvites.map(i => i.id)])))
@@ -88,10 +97,18 @@ export function useFeed(client: ArboxClient | null) {
       const msgIds = new Set(messages.map(m => m.id))
       const invIds = new Set(invitations.map(i => i.id))
       saveSeenMessages(dismissed.filter(id => msgIds.has(id)))
-      saveNotifiedFeedIds({
-        news: Array.from(new Set([...notified.news, ...freshNews.map(m => m.id)])).filter(id => msgIds.has(id)),
-        invites: Array.from(new Set([...notified.invites, ...freshInvites.map(i => i.id)])).filter(id => invIds.has(id)),
-      })
+      if (freshMock) {
+        // Replay mode: keep only the pruning behavior, record nothing new.
+        saveNotifiedFeedIds({
+          news: notified.news.filter(id => msgIds.has(id)),
+          invites: notified.invites.filter(id => invIds.has(id)),
+        })
+      } else {
+        saveNotifiedFeedIds({
+          news: Array.from(new Set([...notified.news, ...freshNews.map(m => m.id)])).filter(id => msgIds.has(id)),
+          invites: Array.from(new Set([...notified.invites, ...freshInvites.map(i => i.id)])).filter(id => invIds.has(id)),
+        })
+      }
     } catch (e) {
       console.error('Failed to fetch feed', e)
     }

@@ -384,7 +384,7 @@
    reduced-motion users (no animation, still visibly marked). */
 .newsItemFresh {
   border-color: var(--accent-border);
-  animation: newsFreshBlink 1.8s ease-in-out 3;
+  animation: newsFreshBlink 1.6s ease-in-out 4;
 }
 
 @keyframes newsFreshBlink {
@@ -393,8 +393,8 @@
     box-shadow: 0 0 0 0 transparent;
   }
   50% {
-    background: color-mix(in srgb, var(--accent) 16%, transparent);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 55%, transparent);
+    background: var(--fresh-blink-bg);
+    box-shadow: 0 0 0 3px var(--fresh-blink-ring);
   }
 }
 
@@ -425,6 +425,8 @@
 @media (prefers-reduced-motion: reduce) {
   .newsItemFresh {
     animation: none;
+    /* No motion, but the item stays visibly marked. */
+    background: var(--fresh-blink-bg);
   }
 }
 

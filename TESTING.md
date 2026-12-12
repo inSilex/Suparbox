@@ -162,8 +162,20 @@ localStorage:
   so a re-appearing item is fresh again.
 
 News stays visible after being surfaced until dismissed — "seen" only suppresses
-auto-open/animation, it never hides. To re-test first-launch behavior, clear both
-keys (or `localStorage.clear()`) and reload.
+auto-open/animation, it never hides.
+
+**Retesting the blink/auto-open:** open `http://localhost:5173/?freshMock=1`.
+While the parameter is present, every item the backend returns counts as fresh
+(dismissed news excepted) and is never recorded as notified — the auto-open and
+blink replay on every reload. Dev-only (`import.meta.env.DEV`); inert in
+production builds. Without the parameter, re-test by clearing both localStorage
+keys (or `localStorage.clear()`) and reloading.
+
+The blink itself: fresh cards flash toward the accent color and back
+(`--fresh-blink-bg`/`--fresh-blink-ring` in `global.css`, ~1.6s per cycle,
+4 cycles). Under `prefers-reduced-motion` there is no animation — the card
+keeps the tint + accent border instead. Note the small card slide on hover is
+a separate, unrelated effect (`.bookingCard:hover`).
 
 ## UI feedback convention (toasts)
 

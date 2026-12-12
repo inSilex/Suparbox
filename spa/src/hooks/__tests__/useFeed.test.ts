@@ -77,6 +77,34 @@ describe('useFeed — freshness bookkeeping', () => {
     expect(getSeenMessages()).toEqual([102])
   })
 
+  it('?freshMock=1 treats everything as fresh and records nothing', async () => {
+    window.history.replaceState({}, '', '/?freshMock=1')
+    try {
+      localStorage.setItem(NOTIFIED_KEY, JSON.stringify({ news: [101], invites: [301] }))
+      const client = mockClient([newsMsg(101), newsMsg(102)], [inviteItem(301)])
+      const { result } = renderHook(() => useFeed(client))
+      await waitFor(() => expect(result.current.freshNewsIds).toEqual([101, 102]))
+      expect(result.current.freshInviteIds).toEqual([301])
+      // Nothing new recorded — the blink/auto-open replays on every reload.
+      expect(getNotifiedFeedIds()).toEqual({ news: [101], invites: [301] })
+    } finally {
+      window.history.replaceState({}, '', '/')
+    }
+  })
+
+  it('?freshMock=1 still excludes dismissed news', async () => {
+    window.history.replaceState({}, '', '/?freshMock=1')
+    try {
+      localStorage.setItem(SEEN_KEY, JSON.stringify([101]))
+      const client = mockClient([newsMsg(101), newsMsg(102)])
+      const { result } = renderHook(() => useFeed(client))
+      await waitFor(() => expect(result.current.feedMessages).toHaveLength(2))
+      expect(result.current.freshNewsIds).toEqual([102])
+    } finally {
+      window.history.replaceState({}, '', '/')
+    }
+  })
+
   it('keeps storage untouched when the feed fetch fails', async () => {
     localStorage.setItem(NOTIFIED_KEY, JSON.stringify({ news: [101], invites: [] }))
     const client = { feed: vi.fn(async () => { throw new Error('offline') }) } as any
