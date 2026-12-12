@@ -243,16 +243,28 @@ describe('WeeklySchedulePage — interactions', () => {
   })
 
   it('locked lesson cannot be joined but can be toggled for auto-signup', async () => {
-    const onAutoSignupToggle = vi.fn()
-    const fake = new FakeArbox([fx.locked()])
-    const { container } = renderPage(fake, { onAutoSignupToggle })
-    const g = grid(container)
-    await within(g).findByText('Locked Class')
+    // The locked fixture's Saturday-night fallback puts the lesson at 23:59
+    // today; between 22:59–23:59 the 1h registration window is open and the
+    // button renders "Join" instead of "Locked". Pin the clock to 10:00 today
+    // so the fixture's invariant holds at any run time. (Date only — real
+    // timers stay intact for userEvent/waitFor.)
+    vi.useFakeTimers({ toFake: ['Date'] })
+    const now = new Date()
+    vi.setSystemTime(new Date(now.getFullYear(), now.getMonth(), now.getDate(), 10, 0, 0))
+    try {
+      const onAutoSignupToggle = vi.fn()
+      const fake = new FakeArbox([fx.locked()])
+      const { container } = renderPage(fake, { onAutoSignupToggle })
+      const g = grid(container)
+      await within(g).findByText('Locked Class')
 
-    const row = rowIn(g, 'Locked Class')
-    expect(within(row).getByRole('button', { name: 'Locked' })).toBeDisabled()
-    await userEvent.click(within(row).getByRole('button', { name: 'Auto' }))
-    expect(onAutoSignupToggle).toHaveBeenCalledOnce()
-    expect(fake.subscribeToLesson).not.toHaveBeenCalled()
+      const row = rowIn(g, 'Locked Class')
+      expect(within(row).getByRole('button', { name: 'Locked' })).toBeDisabled()
+      await userEvent.click(within(row).getByRole('button', { name: 'Auto' }))
+      expect(onAutoSignupToggle).toHaveBeenCalledOnce()
+      expect(fake.subscribeToLesson).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
