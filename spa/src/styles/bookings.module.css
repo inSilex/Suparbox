@@ -133,6 +133,12 @@
   border-radius: 6px;
 }
 
+/* Muted (not hard-disabled) — clicking still explains how to enable the action */
+.bookingActionBtnMuted {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .btnInvite {
   background-color: var(--accent-bg);
   color: var(--accent);

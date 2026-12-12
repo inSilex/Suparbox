@@ -344,6 +344,10 @@ function AppInner() {
           }
         }
 
+        const syncedCount = synced?.size ?? 0
+        if (syncedCount > 0) {
+          showToast('success', `Auto-synced ${syncedCount} lesson${syncedCount === 1 ? '' : 's'} to Google Calendar`)
+        }
         setSyncCompleteAt(Date.now())
       } catch (e: any) {
         console.error('Auto-sync failed:', e)
@@ -373,12 +377,29 @@ function AppInner() {
     }
   }
 
+  /** Toast shown when the user triggers a calendar action without a connection.
+   *  Clicking it (or its button) opens the Connections tab in settings. */
+  function showConnectFirstToast(what: string) {
+    showToast(
+      'error',
+      `Connect to Google Calendar first to ${what}.`,
+      'Google Calendar not connected',
+      () => setActiveTab('connections'),
+    )
+  }
+
   async function handleSyncLesson(lesson: any) {
+    if (!sync.googleToken) {
+      showConnectFirstToast('sync your lessons')
+      return
+    }
     try {
       const synced = await sync.syncLesson(lesson)
       if (synced?.size) {
         bookings.setSyncedLessonIds(prev => new Set([...prev, ...synced]))
       }
+      const name = lesson?.box_categories?.name
+      showToast('success', name ? `Synced "${name}" to Google Calendar` : 'Synced to Google Calendar')
     } catch (e: any) {
       console.error('Lesson sync failed:', e)
       const name = lesson?.box_categories?.name
@@ -387,6 +408,10 @@ function AppInner() {
   }
 
   async function handleUnsyncLesson(lesson: any) {
+    if (!sync.googleToken) {
+      showConnectFirstToast('manage your calendar syncs')
+      return
+    }
     try {
       await sync.unsyncLesson(lesson.id)
       bookings.setSyncedLessonIds(prev => {
@@ -394,6 +419,8 @@ function AppInner() {
         next.delete(lesson.id)
         return next
       })
+      const name = lesson?.box_categories?.name
+      showToast('success', name ? `Removed "${name}" from Google Calendar` : 'Removed from Google Calendar')
     } catch (e: any) {
       console.error('Unsync failed:', e)
       const name = lesson?.box_categories?.name

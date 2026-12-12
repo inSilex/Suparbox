@@ -57,6 +57,19 @@ describe('BookingsPage — list states', () => {
     expect(btn).toBeDisabled()
   })
 
+  it('keeps the sync button clickable when Google is disconnected and flags it for the connect hint', async () => {
+    const l = fx.booked({ id: 4008, box_categories: { name: 'Needs Connection' } })
+    const onSyncBooking = vi.fn()
+    renderBookings({ lessons: [l], onSyncBooking, googleConnected: false })
+    const btn = screen.getByRole('button', { name: 'Sync' })
+    // Not a hard-disabled button: the click must reach the app so it can explain why.
+    expect(btn).not.toBeDisabled()
+    expect(btn).toHaveAttribute('aria-disabled', 'true')
+    expect(btn).toHaveTextContent('Sync')
+    await userEvent.click(btn)
+    expect(onSyncBooking).toHaveBeenCalledWith(expect.objectContaining({ id: 4008 }))
+  })
+
   it('shows the bookings count for each session', () => {
     const l = fx.booked({ id: 4006, box_categories: { name: 'Counted' }, registered: 5, max_users: 12 })
     renderBookings({ lessons: [l] })

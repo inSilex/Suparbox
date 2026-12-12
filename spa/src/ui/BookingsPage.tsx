@@ -19,7 +19,8 @@ export function BookingsPage(props: {
   syncedLessonIds?: Set<number>
   actionBusy?: Record<number, boolean>
   onRefresh?: () => void
-  /** Per-lesson Sync/Unsync buttons only make sense with a live connection. */
+  /** Per-lesson Sync/Unsync only work with a live connection; when false the buttons
+   *  are muted but still clickable — the caller shows a "connect first" hint. */
   googleConnected?: boolean
   autoSignupLessons?: AutoSignupEntry[]
   onRemoveAutoSignup?: (lessonId: number) => void
@@ -128,45 +129,6 @@ export function BookingsPage(props: {
 
                   {!isPast && onUnsubscribe && (
                     <div className={bookingsStyles.bookingActions}>
-                      {onSyncBooking && (
-                        syncedLessonIds?.has(l.id) ? (
-                          <button
-                            className={`${componentStyles.btn} ${bookingsStyles.bookingActionBtn} ${bookingsStyles.btnGreenOutline}`}
-                            disabled={!googleConnected || actionBusy?.[l.id]}
-                            onClick={() => onUnsyncBooking ? onUnsyncBooking(l) : onSyncBooking(l)}
-                          >
-                            {actionBusy?.[l.id] ? 'Removing…' : (
-                              <>
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                                  <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
-                                  <line x1="16" y1="2" x2="16" y2="6"/>
-                                  <line x1="8" y1="2" x2="8" y2="6"/>
-                                  <line x1="3" y1="10" x2="21" y2="10"/>
-                                </svg>
-                                Unsync
-                              </>
-                            )}
-                          </button>
-                        ) : (
-                          <button
-                            className={`${componentStyles.btn} ${bookingsStyles.bookingActionBtn} ${bookingsStyles.btnGreen}`}
-                            disabled={!googleConnected || actionBusy?.[l.id]}
-                            onClick={() => onSyncBooking(l)}
-                          >
-                            {actionBusy?.[l.id] ? 'Syncing…' : (
-                              <>
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                                  <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
-                                  <line x1="16" y1="2" x2="16" y2="6"/>
-                                  <line x1="8" y1="2" x2="8" y2="6"/>
-                                  <line x1="3" y1="10" x2="21" y2="10"/>
-                                </svg>
-                                Sync
-                              </>
-                            )}
-                          </button>
-                        )
-                      )}
                       {friends && friends.length > 0 && onInviteFriend && currentUserId && (
                         <>
                           <button
@@ -195,6 +157,49 @@ export function BookingsPage(props: {
                           </>
                         )}
                       </button>
+                      {onSyncBooking && (
+                        syncedLessonIds?.has(l.id) ? (
+                          <button
+                            className={`${componentStyles.btn} ${bookingsStyles.bookingActionBtn} ${bookingsStyles.btnGreenOutline} ${!googleConnected ? bookingsStyles.bookingActionBtnMuted : ''}`}
+                            disabled={!!actionBusy?.[l.id]}
+                            aria-disabled={!googleConnected}
+                            title={!googleConnected ? 'Connect Google Calendar to manage this sync' : undefined}
+                            onClick={() => onUnsyncBooking ? onUnsyncBooking(l) : onSyncBooking(l)}
+                          >
+                            {actionBusy?.[l.id] ? 'Removing…' : (
+                              <>
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                  <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
+                                  <line x1="16" y1="2" x2="16" y2="6"/>
+                                  <line x1="8" y1="2" x2="8" y2="6"/>
+                                  <line x1="3" y1="10" x2="21" y2="10"/>
+                                </svg>
+                                Unsync
+                              </>
+                            )}
+                          </button>
+                        ) : (
+                          <button
+                            className={`${componentStyles.btn} ${bookingsStyles.bookingActionBtn} ${bookingsStyles.btnGreen} ${!googleConnected ? bookingsStyles.bookingActionBtnMuted : ''}`}
+                            disabled={!!actionBusy?.[l.id]}
+                            aria-disabled={!googleConnected}
+                            title={!googleConnected ? 'Connect Google Calendar to sync this lesson' : undefined}
+                            onClick={() => onSyncBooking(l)}
+                          >
+                            {actionBusy?.[l.id] ? 'Syncing…' : (
+                              <>
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                  <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
+                                  <line x1="16" y1="2" x2="16" y2="6"/>
+                                  <line x1="8" y1="2" x2="8" y2="6"/>
+                                  <line x1="3" y1="10" x2="21" y2="10"/>
+                                </svg>
+                                Sync
+                              </>
+                            )}
+                          </button>
+                        )
+                      )}
                     </div >
                   )}
                   {isPast && (
