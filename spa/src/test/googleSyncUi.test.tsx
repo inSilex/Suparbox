@@ -215,4 +215,34 @@ describe('Google Calendar sync error surfacing', () => {
     expect(viewport?.textContent).toMatch(/Google authentication failed/i)
     expect(screen.queryByText('Sync Failed')).not.toBeInTheDocument()
   })
+
+  it('successful OAuth return (connect complete) shows a success toast', async () => {
+    google = installGoogleMock() // healthy Google
+    window.history.replaceState({}, '', '/?code=fake-auth-code')
+    sessionStorage.setItem('_google_code_verifier', 'fake-verifier')
+
+    render(<App />)
+
+    // The toast fires once the token AND the calendar round-trip succeeded.
+    await screen.findByText(/Google Calendar connected/i, {}, { timeout: 8000 })
+    const viewport = document.querySelector('[role="status"]')
+    expect(viewport?.textContent).toMatch(/Google Calendar connected/i)
+  })
+
+  it('disconnecting Google shows a success toast', async () => {
+    google = installGoogleMock()
+    // A healthy stored session so the section renders the connected controls.
+    await syncStorage.saveGoogleToken(GOOGLE_ACCESS_TOKEN_KEY, 'fresh-access')
+    await syncStorage.saveGoogleToken(GOOGLE_REFRESH_TOKEN_KEY, 'fresh-refresh')
+    await syncStorage.saveGoogleTokenExpiry(Date.now() + 3600_000)
+    await syncStorage.saveCalendarId('primary-cal')
+
+    render(<App />)
+
+    // The sync section is collapsed by default — expand to reach Disconnect.
+    await userEvent.click(screen.getByTitle('Show details'))
+    await userEvent.click(screen.getByRole('button', { name: 'Disconnect Google Calendar' }))
+
+    await screen.findByText(/Google Calendar disconnected/i, {}, { timeout: 8000 })
+  })
 })

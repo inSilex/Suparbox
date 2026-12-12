@@ -282,6 +282,16 @@ function AppInner() {
     }
   }, [sync.oauthError, showError])
 
+  // Surface a successful Google connection as a toast (only once), same
+  // one-shot pattern as the OAuth errors above.
+  const oauthSuccessShownRef = useRef(false)
+  useEffect(() => {
+    if (sync.oauthSuccess && !oauthSuccessShownRef.current) {
+      showToast('success', sync.oauthSuccess)
+      oauthSuccessShownRef.current = true
+    }
+  }, [sync.oauthSuccess, showToast])
+
   // Surface startup errors into the global error display
   useEffect(() => {
     if (startupError) showError(startupError)
@@ -407,6 +417,7 @@ function AppInner() {
   async function handleDisconnectGoogle() {
     try {
       await sync.disconnectGoogle()
+      showToast('success', 'Google Calendar disconnected')
     } catch (e: any) {
       showError(e.message || 'Failed to disconnect Google Calendar', 'Google Calendar')
     }

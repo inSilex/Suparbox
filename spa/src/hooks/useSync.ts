@@ -29,6 +29,7 @@ export function useSync() {
   const [syncBusy, setSyncBusy] = useState(false)
   const [syncStatus, setSyncStatus] = useState<'idle' | 'syncing' | 'error' | 'connected'>('idle')
   const [oauthError, setOauthError] = useState<string | null>(null)
+  const [oauthSuccess, setOauthSuccess] = useState<string | null>(null)
   const [tokenExpiry, setTokenExpiry] = useState<number | null>(null)
 
   useEffect(() => {
@@ -143,6 +144,9 @@ export function useSync() {
               await saveCalendarId(newCal.id || '')
               setArboxCalendarId(newCal.id || null)
             }
+            // Only reached when the calendar round-trip succeeded — the
+            // connection is fully established (token + calendar id stored).
+            setOauthSuccess('Google Calendar connected')
           } catch (e: any) {
             const detail = e?.response?.error?.message || e.message || 'Could not access your Google Calendar'
             setOauthError(`Google Calendar communication failed: ${detail}. Please make sure you have granted calendar access in your Google account settings.`)
@@ -455,6 +459,7 @@ export function useSync() {
     syncBusy,
     syncStatus,
     oauthError,
+    oauthSuccess,
     connectGoogle,
     createCalendar,
     syncNow,
