@@ -16,8 +16,9 @@
 import { vi } from 'vitest'
 
 export interface GoogleMockOptions {
-  /** Behavior of the refresh_token grant. Default 'ok'. */
-  refresh?: 'ok' | 'invalid-session'
+  /** Behavior of the refresh_token grant. Default 'ok'.
+   *  'server-error' = transient 500 (the refresh token is NOT provably dead). */
+  refresh?: 'ok' | 'invalid-session' | 'server-error'
   /** Behavior of the authorization_code exchange (OAuth return trip). Default 'ok'. */
   exchange?: 'ok' | 'invalid-session'
   /** Behavior of event creation (the main sync call). Default 'ok'. */
@@ -69,6 +70,9 @@ export function installGoogleMock(options: GoogleMockOptions = {}): GoogleMockHa
       if (body?.grant_type === 'refresh_token') {
         if (refresh === 'invalid-session') {
           return jsonResponse(400, { error: 'invalid_grant', error_description: 'Invalid - Expired token.' })
+        }
+        if (refresh === 'server-error') {
+          return jsonResponse(500, { error: 'temporarily_unavailable', error_description: 'Server error.' })
         }
         return jsonResponse(200, {
           access_token: `fresh-access-${counter++}`,

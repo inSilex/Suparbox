@@ -412,6 +412,16 @@ function AppInner() {
     }
   }
 
+  // Permanent dismissal of a failed/expired Google session: clears the stored
+  // credentials so the error cannot recur on the next page load.
+  async function handleDismissSyncError() {
+    try {
+      await sync.dismissSyncError()
+    } catch (e: any) {
+      showError(e.message || 'Failed to clear Google Calendar session', 'Google Calendar')
+    }
+  }
+
   const handleScheduleError = useCallback((msg: string, ctx?: string) => {
     showError(msg, ctx)
   }, [showError])
@@ -552,6 +562,7 @@ function AppInner() {
               syncCompleteAt={syncCompleteAt}
               syncOnLaunch={sync.syncOnLaunch}
               onToggleSyncOnLaunch={sync.toggleSyncOnLaunch}
+              onDismissSyncError={handleDismissSyncError}
               friends={profile?.friend_connection ?? undefined}
               currentUserId={profile?.id}
               onInviteFriend={handleInviteFriend}

@@ -30,7 +30,12 @@ export async function refreshAccessToken(
 
   if (!res.ok) {
     const err = await res.json().catch(() => ({}))
-    throw new Error(err?.error_description || 'Token refresh failed')
+    // Attach the OAuth error code (e.g. 'invalid_grant' = the refresh token is
+    // permanently dead) so callers can decide whether to clear stored session.
+    const e = new Error(err?.error_description || 'Token refresh failed') as Error & { code?: string; status?: number }
+    e.code = err?.error
+    e.status = res.status
+    throw e
   }
 
   const data = await res.json() as { access_token: string; expires_in?: number; refresh_token?: string }

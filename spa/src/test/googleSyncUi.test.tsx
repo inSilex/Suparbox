@@ -8,11 +8,12 @@
 // so these tests exercise the actual sync + error-surfacing code paths.
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { App } from '../ui/App'
 import { installGoogleMock, type GoogleMockHandle } from './googleMock'
 import * as syncStorage from '../services/syncStorage'
-import { STORE_NAME, TOKEN_STORE, AUTH_TOKEN_STORE, AUTO_SIGNUP_STORE, AUTO_SIGNUP_ATTEMPTS_STORE, SYNC_CONFIG_STORE, GOOGLE_REFRESH_TOKEN_KEY } from '../services/dbConfig'
+import { STORE_NAME, TOKEN_STORE, AUTH_TOKEN_STORE, AUTO_SIGNUP_STORE, AUTO_SIGNUP_ATTEMPTS_STORE, SYNC_CONFIG_STORE, GOOGLE_ACCESS_TOKEN_KEY, GOOGLE_REFRESH_TOKEN_KEY, TOKEN_EXPIRY_KEY } from '../services/dbConfig'
 
 vi.mock('../hooks/useAuth', async () => {
   const { FakeArbox } = await import('./fakeClient')
@@ -83,14 +84,9 @@ vi.mock('../hooks/useInvitations', () => ({
   }),
 }))
 
-/**
- * Seed IndexedDB with a returning user's state: auto-sync on + stored Google
- * session. Keys mirror what the OAuth exchange actually writes: the access
- * token under the 'access_token' literal, the refresh token under
- * GOOGLE_REFRESH_TOKEN_KEY (the app mixes literals and constants here).
- */
+/** Seed IndexedDB with a returning user's state: auto-sync on + stored Google session. */
 async function seedStoredSession() {
-  await syncStorage.saveGoogleToken('access_token', 'stale-access-token')
+  await syncStorage.saveGoogleToken(GOOGLE_ACCESS_TOKEN_KEY, 'stale-access-token')
   await syncStorage.saveGoogleToken(GOOGLE_REFRESH_TOKEN_KEY, 'stale-refresh-token')
   await syncStorage.saveGoogleTokenExpiry(Date.now() - 60_000) // already expired
   await syncStorage.saveCalendarId('primary-cal')
@@ -133,8 +129,10 @@ describe('Google Calendar sync error surfacing', () => {
     sessionStorage.clear()
   })
 
-  it('invalid stored session on page load surfaces an error toast, not a dedicated modal', async () => {
-    google = installGoogleMock({ refresh: 'invalid-session', events: 'auth-error' })
+  it('invalid stored session on page load surfaces an error toast, and Dismiss permanently clears the credentials', async () => {
+    // 'server-error' refresh failure: the refresh token survives the error flow
+    // (it is not provably dead), so only an explicit Dismiss can clear it.
+    google = installGoogleMock({ refresh: 'server-error', events: 'auth-error' })
     await seedStoredSession()
 
     render(<App />)
@@ -153,6 +151,56 @@ describe('Google Calendar sync error surfacing', () => {
       google.callsTo('oauth2.googleapis.com/token').some((c) => c.body?.grant_type === 'refresh_token')
     ).toBe(true)
     expect(google.callsTo('/events').length).toBeGreaterThan(0)
+
+    // Settings (Bookings → Google Calendar Sync) explains the failure with
+    // Reconnect / Dismiss options — the section auto-expands on error.
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent(/Google Calendar sync failed/i)
+    expect(await syncStorage.getGoogleToken(GOOGLE_REFRESH_TOKEN_KEY)).toBeDefined()
+
+    // Dismiss is permanent: stored credentials are cleared, so the error
+    // cannot come back on the next page load.
+    await userEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
+    expect(await syncStorage.getGoogleToken(GOOGLE_ACCESS_TOKEN_KEY)).toBeUndefined()
+    expect(await syncStorage.getGoogleToken(GOOGLE_REFRESH_TOKEN_KEY)).toBeUndefined()
+    expect(await syncStorage.getGoogleToken(TOKEN_EXPIRY_KEY)).toBeUndefined()
+  })
+
+  it('clears the refresh token automatically when Google rejects it with invalid_grant', async () => {
+    google = installGoogleMock({ refresh: 'invalid-session', events: 'auth-error' })
+    await seedStoredSession()
+
+    render(<App />)
+    await screen.findByText(/Google Calendar access expired/i, {}, { timeout: 8000 })
+
+    // invalid_grant means the refresh token is dead — keeping it would only
+    // reproduce the same failure on every load, so the expired path removes it.
+    expect(await syncStorage.getGoogleToken(GOOGLE_REFRESH_TOKEN_KEY)).toBeUndefined()
+    expect(await syncStorage.getGoogleToken(GOOGLE_ACCESS_TOKEN_KEY)).toBeUndefined()
+  })
+
+  it('migrates legacy bare-literal token keys on load', async () => {
+    google = installGoogleMock() // healthy Google
+    // State written by older builds, before the keys were unified.
+    await syncStorage.saveGoogleToken('access_token', 'legacy-access')
+    await syncStorage.saveGoogleToken('refresh_token', 'legacy-refresh')
+    await syncStorage.saveGoogleTokenExpiry(Date.now() - 60_000)
+    await syncStorage.saveCalendarId('primary-cal')
+    await syncStorage.saveAutoSyncEnabled(true)
+
+    render(<App />)
+
+    await waitFor(async () => {
+      expect(await syncStorage.getGoogleToken('access_token')).toBeUndefined()
+      expect(await syncStorage.getGoogleToken('refresh_token')).toBeUndefined()
+    })
+    expect(await syncStorage.getGoogleToken(GOOGLE_ACCESS_TOKEN_KEY)).toBeDefined()
+    expect(await syncStorage.getGoogleToken(GOOGLE_REFRESH_TOKEN_KEY)).toBeDefined()
+    // The migrated session works: sync runs and no error surfaces.
+    await waitFor(() => expect(google.callsTo('/events').length).toBeGreaterThan(0))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.queryByText(/Google Calendar access expired/i)).not.toBeInTheDocument()
   })
 
   it('failed OAuth code exchange (return from Google) surfaces an error toast, not a modal', async () => {

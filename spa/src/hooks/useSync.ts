@@ -23,7 +23,21 @@ export function useSync() {
     let cancelled = false
     async function load() {
       try {
-        const token = await getGoogleToken('access_token')
+        // One-time migration: older builds stored the Google tokens under bare
+        // 'access_token' / 'refresh_token' keys. Move them to the dbConfig
+        // constants so every code path reads and writes the same keys.
+        const legacyAccess = await getGoogleToken('access_token')
+        if (legacyAccess && !(await getGoogleToken(GOOGLE_ACCESS_TOKEN_KEY))) {
+          await saveGoogleToken(GOOGLE_ACCESS_TOKEN_KEY, legacyAccess)
+          await deleteGoogleToken('access_token')
+        }
+        const legacyRefresh = await getGoogleToken('refresh_token')
+        if (legacyRefresh && !(await getGoogleToken(GOOGLE_REFRESH_TOKEN_KEY))) {
+          await saveGoogleToken(GOOGLE_REFRESH_TOKEN_KEY, legacyRefresh)
+          await deleteGoogleToken('refresh_token')
+        }
+
+        const token = await getGoogleToken(GOOGLE_ACCESS_TOKEN_KEY)
         if (token && !cancelled) setGoogleToken(token)
         const calId = await getCalendarId()
         if (calId && !cancelled) setArboxCalendarId(calId)
@@ -48,12 +62,12 @@ export function useSync() {
 
         // If access token exists but is not fresh, try to refresh it
         if (token && !isTokenFresh(expiry) && !cancelled) {
-          const refreshToken = await getGoogleToken('refresh_token')
+          const refreshToken = await getGoogleToken(GOOGLE_REFRESH_TOKEN_KEY)
           if (refreshToken) {
             console.log('[sync] access token found but not fresh, attempting refresh...')
             try {
               const newToken = await refreshGoogleToken()
-              saveGoogleToken('access_token', newToken)
+              saveGoogleToken(GOOGLE_ACCESS_TOKEN_KEY, newToken)
               setGoogleToken(newToken)
               console.log('[sync] refreshed existing access token on load')
             } catch (e: any) {
@@ -64,12 +78,12 @@ export function useSync() {
 
         // If no access_token but refresh_token exists, try to restore immediately
         if (!token && !cancelled) {
-          const refreshToken = await getGoogleToken('refresh_token')
+          const refreshToken = await getGoogleToken(GOOGLE_REFRESH_TOKEN_KEY)
           if (refreshToken) {
             console.log('[sync] no access token on load, attempting refresh...')
             try {
               const newToken = await refreshGoogleToken()
-              saveGoogleToken('access_token', newToken)
+              saveGoogleToken(GOOGLE_ACCESS_TOKEN_KEY, newToken)
               setGoogleToken(newToken)
               console.log('[sync] restored access token from refresh_token')
             } catch (e: any) {
@@ -98,7 +112,7 @@ export function useSync() {
       window.history.replaceState({}, '', '/')
       
       exchangeCodeForToken(code, storedVerifier).then(async token => {
-        saveGoogleToken('access_token', token)
+        saveGoogleToken(GOOGLE_ACCESS_TOKEN_KEY, token)
         setGoogleToken(token)
         
         try {
@@ -228,12 +242,12 @@ export function useSync() {
     let currentToken = googleToken
 
     if (!currentToken) {
-      const refreshToken = await getGoogleToken('refresh_token')
+      const refreshToken = await getGoogleToken(GOOGLE_REFRESH_TOKEN_KEY)
       if (refreshToken) {
         console.log('[sync] no access token but refresh token exists, attempting refresh...')
         try {
           const newToken = await refreshGoogleToken()
-          saveGoogleToken('access_token', newToken)
+          saveGoogleToken(GOOGLE_ACCESS_TOKEN_KEY, newToken)
           setGoogleToken(newToken)
           currentToken = newToken
           console.log('[sync] token refreshed successfully')
@@ -256,7 +270,7 @@ export function useSync() {
       if (!fresh) {
         try {
           const newToken = await refreshGoogleToken()
-          saveGoogleToken('access_token', newToken)
+          saveGoogleToken(GOOGLE_ACCESS_TOKEN_KEY, newToken)
           currentToken = newToken
           console.log('[sync] token refreshed successfully')
         } catch (e: any) {
@@ -282,7 +296,7 @@ export function useSync() {
         console.log('[sync] auth error detected, attempting token refresh...')
         try {
           const newToken = await refreshGoogleToken()
-          saveGoogleToken('access_token', newToken)
+          saveGoogleToken(GOOGLE_ACCESS_TOKEN_KEY, newToken)
           setGoogleToken(newToken)
           currentToken = newToken
 
@@ -299,6 +313,11 @@ export function useSync() {
           console.error('[sync] token refresh also failed:', refreshErr)
           await deleteGoogleToken(GOOGLE_ACCESS_TOKEN_KEY)
           await deleteGoogleTokenExpiry()
+          if (refreshErr?.code === 'invalid_grant') {
+            // Google says the refresh token itself is dead — keeping it would
+            // only produce the same failure on every future load.
+            await deleteGoogleToken(GOOGLE_REFRESH_TOKEN_KEY)
+          }
           setGoogleToken(null)
           setTokenExpiry(null)
           setSyncStatus('error')
@@ -311,6 +330,21 @@ export function useSync() {
       setSyncBusy(false)
     }
   }, [googleToken, arboxCalendarId, createCalendar, tokenExpiry])
+
+  /**
+   * Permanently dismiss a failed/expired Google session: clear all stored
+   * credentials and reset to a clean disconnected state, so the error cannot
+   * come back on the next page load. Dismissing the toast is not enough —
+   * this is the explicit user choice (Bookings → Google Calendar Sync).
+   */
+  const dismissSyncError = useCallback(async () => {
+    await deleteGoogleToken(GOOGLE_ACCESS_TOKEN_KEY)
+    await deleteGoogleToken(GOOGLE_REFRESH_TOKEN_KEY)
+    await deleteGoogleTokenExpiry()
+    setGoogleToken(null)
+    setTokenExpiry(null)
+    setSyncStatus('idle')
+  }, [])
 
   const disconnectGoogle = useCallback(async () => {
     await deleteGoogleToken(GOOGLE_ACCESS_TOKEN_KEY)
@@ -409,6 +443,7 @@ export function useSync() {
     syncNow,
     refreshGoogleToken,
     disconnectGoogle,
+    dismissSyncError,
     unsyncLesson,
     syncLesson,
   }

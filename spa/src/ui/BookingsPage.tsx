@@ -28,18 +28,24 @@ export function BookingsPage(props: {
   syncCompleteAt?: number | null
   syncOnLaunch?: boolean
   onToggleSyncOnLaunch?: () => void
+  onDismissSyncError?: () => void
   autoSignupLessons?: AutoSignupEntry[]
   onRemoveAutoSignup?: (lessonId: number) => void
 }) {
   const {
     lessons, onUnsubscribe, onSyncBooking, onUnsyncBooking, onInviteFriend, friends, currentUserId, syncedLessonIds, actionBusy, onRefresh,
     googleConnected, onConnectGoogle, onManualSync, onCancelSync, syncStatus, syncBusy,
-    syncOnLaunch, onToggleSyncOnLaunch, syncCompleteAt, autoSignupLessons, onRemoveAutoSignup
+    syncOnLaunch, onToggleSyncOnLaunch, syncCompleteAt, autoSignupLessons, onRemoveAutoSignup,
+    onDismissSyncError
   } = props
 
   const showSyncComplete = syncCompleteAt && (Date.now() - syncCompleteAt < 5000)
   const [showHistory, setShowHistory] = useState(false)
   const [syncSectionCollapsed, setSyncSectionCollapsed] = useState(true)
+  // A sync error must be visible: ignore the collapsed preference while the
+  // section is in the error state, so the user always sees the explanation
+  // and the Reconnect / Dismiss options.
+  const sectionCollapsed = syncSectionCollapsed && syncStatus !== 'error'
   const [inviteOpenLessonId, setInviteOpenLessonId] = useState<number | null>(null)
   const inviteOpenLesson = lessons.find((l) => l.id === inviteOpenLessonId) || null
 
@@ -105,7 +111,7 @@ export function BookingsPage(props: {
             <line x1="3" y1="10" x2="21" y2="10"/>
           </svg>
           <h3 className={bookingsStyles.syncSectionTitle}>Google Calendar Sync</h3>
-          {syncSectionCollapsed && (
+          {sectionCollapsed && (
             <div className={bookingsStyles.syncHeaderRight}>
               <div className={bookingsStyles.syncStatus}>
                 <span className={bookingsStyles.syncStatusDot} style={{ backgroundColor: syncStatusColor }}></span >
@@ -114,10 +120,10 @@ export function BookingsPage(props: {
               <button
                 className={bookingsStyles.syncToggleBtn}
                 onClick={() => setSyncSectionCollapsed(!syncSectionCollapsed)}
-                title={syncSectionCollapsed ? 'Show details' : 'Collapse'}
+                title={sectionCollapsed ? 'Show details' : 'Collapse'}
               >
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  {syncSectionCollapsed ? (
+                  {sectionCollapsed ? (
                     <>
                       <polyline points="6 9 12 15 18 9"/>
                     </>
@@ -132,17 +138,44 @@ export function BookingsPage(props: {
           )}
         </div>
 
-        {!syncSectionCollapsed && (
+        {!sectionCollapsed && (
           <>
             <p className={bookingsStyles.syncDescription}>Automatically sync your Arbox bookings to Google Calendar. Upcoming sessions will appear as calendar events, and cancelled classes will be removed.</p>
             {!googleConnected && (
               <p className={bookingsStyles.syncNote}>You need to connect your Google account first before any syncing can happen.</p>
             )}
+            {syncStatus === 'error' && (
+              <div className={bookingsStyles.syncAlert} role="alert">
+                <p className={bookingsStyles.syncAlertText}>
+                  Google Calendar sync failed — your Google session may have expired or been
+                  revoked. Reconnect to resume syncing, or dismiss to permanently clear the
+                  stored credentials (the error will not come back until you reconnect).
+                </p>
+                <div className={bookingsStyles.syncAlertActions}>
+                  {onConnectGoogle && (
+                    <button
+                      className={`${componentStyles.btn} ${bookingsStyles.btnConnect}`}
+                      onClick={onConnectGoogle}
+                    >
+                      Reconnect
+                    </button>
+                  )}
+                  {onDismissSyncError && (
+                    <button
+                      className={`${componentStyles.btn} ${componentStyles.btnGhost}`}
+                      onClick={onDismissSyncError}
+                    >
+                      Dismiss
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
           </>
         )}
 
         <div className={bookingsStyles.syncControls}>
-          {syncSectionCollapsed ? (
+          {sectionCollapsed ? (
             <>
             </>
           ) : (

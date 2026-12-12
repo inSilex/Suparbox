@@ -82,3 +82,27 @@ describe('BookingsPage — list states', () => {
     expect(onInviteFriend).toHaveBeenCalledWith(expect.objectContaining({ id: 4007 }), 77)
   })
 })
+describe('BookingsPage — Google sync error alert', () => {
+  it('shows the expired-session alert with Reconnect/Dismiss when sync errors, auto-expanding the section', async () => {
+    const onConnect = vi.fn()
+    const onDismiss = vi.fn()
+    renderBookings({ syncStatus: 'error', onConnectGoogle: onConnect, onDismissSyncError: onDismiss })
+
+    // The section is collapsed by default, but an error forces it open.
+    expect(screen.getByText(/Automatically sync your Arbox bookings/)).toBeInTheDocument()
+    const alert = screen.getByRole('alert')
+    expect(alert).toHaveTextContent(/Google Calendar sync failed/i)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Reconnect' }))
+    expect(onConnect).toHaveBeenCalled()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
+    expect(onDismiss).toHaveBeenCalled()
+  })
+
+  it('keeps the sync section collapsed and shows no alert when not errored', () => {
+    renderBookings({ syncStatus: 'connected', onDismissSyncError: vi.fn() })
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.queryByText(/Automatically sync your Arbox bookings/)).not.toBeInTheDocument()
+  })
+})
