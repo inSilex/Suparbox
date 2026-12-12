@@ -84,7 +84,7 @@ export function useSync() {
               setGoogleToken(newToken)
               console.log('[sync] refreshed existing access token on load')
             } catch (e: any) {
-              console.warn('[sync] failed to refresh access token on load:', e?.message || String(e))
+              await handleLoadRefreshFailure(e)
             }
           }
         }
@@ -100,7 +100,7 @@ export function useSync() {
               setGoogleToken(newToken)
               console.log('[sync] restored access token from refresh_token')
             } catch (e: any) {
-              console.warn('[sync] failed to restore access token:', e?.message || String(e))
+              await handleLoadRefreshFailure(e)
             }
           }
         }
@@ -183,6 +183,29 @@ export function useSync() {
     await saveGoogleTokenExpiry(tokens.expiry!)
     
     return tokens.accessToken
+  }
+
+  /**
+   * The load-time token refresh failed. invalid_grant means the stored
+   * session is dead: clear the credentials (otherwise every future load
+   * silently keeps working with a corpse) and surface the error the same
+   * way the sync path does (toast + Connections alert). Transient failures
+   * keep the session and stay quiet — the next sync attempt retries and
+   * reports if it keeps failing.
+   */
+  async function handleLoadRefreshFailure(e: any): Promise<void> {
+    if (e?.code === 'invalid_grant') {
+      console.warn('[sync] stored Google session is dead (invalid_grant) — clearing it on load')
+      await deleteGoogleToken(GOOGLE_ACCESS_TOKEN_KEY)
+      await deleteGoogleToken(GOOGLE_REFRESH_TOKEN_KEY)
+      await deleteGoogleTokenExpiry()
+      setGoogleToken(null)
+      setTokenExpiry(null)
+      setSyncStatus('error')
+      setOauthError('Google Calendar access expired. Please reconnect.')
+    } else {
+      console.warn('[sync] failed to refresh access token on load:', e?.message || String(e))
+    }
   }
 
   async function refreshGoogleToken(): Promise<string> {

@@ -216,6 +216,26 @@ describe('Google Calendar sync error surfacing', () => {
     expect(screen.queryByText('Sync Failed')).not.toBeInTheDocument()
   })
 
+  it('clears a dead session and surfaces the error on load, with no sync attempt', async () => {
+    // invalid_grant from the LOAD-time refresh: the session is dead, so the
+    // credentials must be cleared and the error surfaced without waiting for
+    // a sync attempt (auto-sync is off here — stores were cleared).
+    google = installGoogleMock({ refresh: 'invalid-session' })
+    await syncStorage.saveGoogleToken(GOOGLE_ACCESS_TOKEN_KEY, 'stale-access')
+    await syncStorage.saveGoogleToken(GOOGLE_REFRESH_TOKEN_KEY, 'dead-refresh')
+    await syncStorage.saveGoogleTokenExpiry(Date.now() - 60_000)
+    await syncStorage.saveCalendarId('primary-cal')
+
+    render(<App />)
+
+    await screen.findByText(/Google Calendar access expired/i, {}, { timeout: 8000 })
+    expect(await syncStorage.getGoogleToken(GOOGLE_ACCESS_TOKEN_KEY)).toBeUndefined()
+    expect(await syncStorage.getGoogleToken(GOOGLE_REFRESH_TOKEN_KEY)).toBeUndefined()
+    expect(await syncStorage.getGoogleToken(TOKEN_EXPIRY_KEY)).toBeUndefined()
+    // The error surfaced from the load path alone — no Calendar API traffic.
+    expect(google.callsTo('/events')).toHaveLength(0)
+  })
+
   it('successful OAuth return (connect complete) shows a success toast', async () => {
     google = installGoogleMock() // healthy Google
     window.history.replaceState({}, '', '/?code=fake-auth-code')

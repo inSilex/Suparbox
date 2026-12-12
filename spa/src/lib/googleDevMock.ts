@@ -48,6 +48,19 @@ const SCENARIOS: Record<GoogleMockScenario, GoogleMockOptions> = {
   'event-auth-error': { events: 'auth-error' },
 }
 
+// Shown in the activation banner so the preconditions of each scenario are
+// obvious — several of them only fire when a stored session exists.
+const SCENARIO_HINTS: Record<GoogleMockScenario, string> = {
+  'ok': 'Everything succeeds: connect, sync and disconnect all work with dummy credentials.',
+  'invalid-session':
+    'Simulates a DEAD stored session. With no stored session there is nothing to invalidate:\n' +
+    '  1. connect (the exchange succeeds — that is expected),\n' +
+    '  2. then expireSession() + reload: the load-time refresh gets invalid_grant,\n' +
+    '     the dead credentials are auto-cleared and the error surfaces.',
+  'server-error': 'Transient 500s: refresh fails but credentials survive (Dismiss required to clear).',
+  'event-auth-error': 'Sync calls 401 (events only); the refresh path still works.',
+}
+
 function isScenario(value: string | null): value is GoogleMockScenario {
   return value !== null && Object.prototype.hasOwnProperty.call(SCENARIOS, value)
 }
@@ -128,6 +141,7 @@ function install(scenario: GoogleMockScenario): void {
     `[googleDevMock] ACTIVE (scenario: ${scenario}) — Google traffic is mocked, everything else hits the network.\n` +
     `  __suparboxGoogleDevMock.setScenario('ok' | 'invalid-session' | 'server-error' | 'event-auth-error')\n` +
     `  __suparboxGoogleDevMock.expireSession() — age the token, then reload\n` +
-    `  ?googleMock=off — disable`
+    `  ?googleMock=off — disable\n` +
+    `  Scenario hint: ${SCENARIO_HINTS[scenario]}`
   )
 }

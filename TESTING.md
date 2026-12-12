@@ -95,15 +95,21 @@ dummy `VITE_GOOGLE_CLIENT_ID`/`SECRET` from `spa/.env` are enough):
 1. `npm run dev:mock-app` (mock Arbox server + SPA).
 2. Open the app with a scenario: `http://localhost:5173/?googleMock=invalid-session`
    (the choice persists in `localStorage` under `suparbox.googleMock`; `?googleMock=off` disables).
-3. Log in, then **Bookings → Google Calendar Sync → Connect Google**. The consent
+   **Note:** the scenarios only affect *existing* Google traffic — with no stored
+   session there is nothing to fail, and connecting succeeds (the exchange is
+   mocked healthy). The activation banner in the console prints the hint for
+   the active scenario.
+3. Log in, then **Connections → Google Calendar → Connect Google**. The consent
    screen is simulated: the app bounces back with a fake auth code that the
    mocked token endpoint exchanges, landing you in the connected state.
 4. From the console:
    - `__suparboxGoogleDevMock.expireSession()` ages the stored access-token
      expiry, then **reload** — with the `invalid-session` scenario this drives
-     the real `invalid_grant` path: error toast + alert, auto-expanded section,
-     and the dead credentials auto-cleared from IndexedDB (`SuparboxSyncDB →
-     googleTokens` empty). A further reload shows a clean Disconnected state.
+     the real `invalid_grant` path: the load-time refresh fails, the dead
+     credentials are auto-cleared from IndexedDB (`SuparboxSyncDB →
+     googleTokens` empty) and the error surfaces immediately (toast +
+     Connections alert, card auto-expanded) — no sync attempt needed. A further
+     reload shows a clean Disconnected state.
    - `setScenario('server-error')` flips to a transient 500 live: the same
      error surfaces, but the refresh token **survives** (not provably dead) and
      only **Dismiss** clears it.
