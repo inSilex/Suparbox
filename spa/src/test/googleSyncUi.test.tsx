@@ -227,6 +227,11 @@ describe('Google Calendar sync error surfacing', () => {
     await screen.findByText(/Google Calendar connected/i, {}, { timeout: 8000 })
     const viewport = document.querySelector('[role="status"]')
     expect(viewport?.textContent).toMatch(/Google Calendar connected/i)
+
+    // The user is brought to the Bookings tab with the sync section expanded,
+    // so the Connected state and controls are immediately visible.
+    expect(screen.getByRole('button', { name: 'Bookings' })).toHaveAttribute('aria-current', 'page')
+    expect(await screen.findByRole('button', { name: 'Sync now' })).toBeInTheDocument()
   })
 
   it('disconnecting Google shows a success toast', async () => {

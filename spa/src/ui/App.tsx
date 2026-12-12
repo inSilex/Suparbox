@@ -288,6 +288,10 @@ function AppInner() {
   useEffect(() => {
     if (sync.oauthSuccess && !oauthSuccessShownRef.current) {
       showToast('success', sync.oauthSuccess)
+      // Bring the user to the Bookings tab: syncJustConnected expands the
+      // sync section there, so the Connected state and controls are
+      // immediately visible after the OAuth round-trip.
+      setActiveTab('bookings')
       oauthSuccessShownRef.current = true
     }
   }, [sync.oauthSuccess, showToast])
@@ -574,6 +578,7 @@ function AppInner() {
               syncCompleteAt={syncCompleteAt}
               syncOnLaunch={sync.syncOnLaunch}
               onToggleSyncOnLaunch={sync.toggleSyncOnLaunch}
+              syncJustConnected={!!sync.oauthSuccess}
               onDismissSyncError={handleDismissSyncError}
               friends={profile?.friend_connection ?? undefined}
               currentUserId={profile?.id}

@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect } from 'react'
 import type { ArboxLesson, ArboxFriendConnection } from '../api/arbox'
 import { FriendAvatars } from './FriendAvatars'
 import { FriendInviteModal } from './FriendInviteModal'
@@ -29,6 +29,9 @@ export function BookingsPage(props: {
   syncCompleteAt?: number | null
   syncOnLaunch?: boolean
   onToggleSyncOnLaunch?: () => void
+  /** True right after a successful Google connection (OAuth return): the
+   *  section expands so the Connected state and controls are visible. */
+  syncJustConnected?: boolean
   onDismissSyncError?: () => void
   autoSignupLessons?: AutoSignupEntry[]
   onRemoveAutoSignup?: (lessonId: number) => void
@@ -37,7 +40,7 @@ export function BookingsPage(props: {
     lessons, onUnsubscribe, onSyncBooking, onUnsyncBooking, onInviteFriend, friends, currentUserId, syncedLessonIds, actionBusy, onRefresh,
     googleConnected, googleConfigured = true, onConnectGoogle, onManualSync, onCancelSync, syncStatus, syncBusy,
     syncOnLaunch, onToggleSyncOnLaunch, syncCompleteAt, autoSignupLessons, onRemoveAutoSignup,
-    onDismissSyncError
+    onDismissSyncError, syncJustConnected
   } = props
 
   const showSyncComplete = syncCompleteAt && (Date.now() - syncCompleteAt < 5000)
@@ -47,6 +50,12 @@ export function BookingsPage(props: {
   // section is in the error state, so the user always sees the explanation
   // and the Reconnect / Dismiss options.
   const sectionCollapsed = syncSectionCollapsed && syncStatus !== 'error'
+  // A fresh successful connection (OAuth return) expands the section, so the
+  // user immediately sees the Connected state and the sync controls instead
+  // of landing on a collapsed section they have to discover.
+  useEffect(() => {
+    if (syncJustConnected) setSyncSectionCollapsed(false)
+  }, [syncJustConnected])
   const [inviteOpenLessonId, setInviteOpenLessonId] = useState<number | null>(null)
   const inviteOpenLesson = lessons.find((l) => l.id === inviteOpenLessonId) || null
 

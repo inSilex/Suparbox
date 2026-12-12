@@ -29,12 +29,14 @@ export function AppTabBar({
       <div className={tabBarStyles.tabBarInner}>
         <button
           className={`${tabBarStyles.tabBtn} ${activeTab === 'schedule' ? tabBarStyles.tabBtnActive : ''}`}
+          aria-current={activeTab === 'schedule' ? 'page' : undefined}
           onClick={() => setActiveTab('schedule')}
         >
           Schedule
         </button>
         <button
           className={`${tabBarStyles.tabBtn} ${activeTab === 'bookings' ? tabBarStyles.tabBtnActive : ''}`}
+          aria-current={activeTab === 'bookings' ? 'page' : undefined}
           onClick={() => {
             setActiveTab('bookings')
             if (!userClassesLoaded && boxesId) {
@@ -46,6 +48,7 @@ export function AppTabBar({
         </button>
         <button
           className={`${tabBarStyles.tabBtn} ${activeTab === 'news' ? tabBarStyles.tabBtnActive : ''} ${newsUnreadCount ? tabBarStyles.tabBtnHasUnread : ''}`}
+          aria-current={activeTab === 'news' ? 'page' : undefined}
           onClick={() => setActiveTab('news')}
         >
           <span style={{ fontWeight: inviteCount && inviteCount > 0 ? 700 : undefined }}>News</span>{inviteCount && inviteCount > 0 ? (

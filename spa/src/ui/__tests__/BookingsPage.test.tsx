@@ -111,6 +111,14 @@ describe('BookingsPage — Google sync error alert', () => {
     expect(screen.queryByText(/Automatically sync your Arbox bookings/)).not.toBeInTheDocument()
   })
 
+  it('expands the sync section right after a successful connection', () => {
+    // syncJustConnected (set on the OAuth return) must expand the section so
+    // the Connected state and the controls are visible without extra clicks.
+    renderBookings({ googleConnected: true, syncJustConnected: true, onManualSync: vi.fn() })
+    expect(screen.getByText('Connected')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Sync now' })).toBeInTheDocument()
+  })
+
   it('shows an inline config note instead of the Connect button when Google is not configured', async () => {
     renderBookings({ googleConfigured: false })
     await userEvent.click(screen.getByTitle('Show details'))
