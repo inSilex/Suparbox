@@ -54,6 +54,17 @@ describe('WeeklySchedulePage — data states', () => {
     expect(fake.scheduleBetweenDates).toHaveBeenCalled()
   })
 
+  it('marks days without lessons with an empty-day cell', async () => {
+    const fake = new FakeArbox([fx.joinable({ time: '07:00' })])
+    const { container } = renderPage(fake)
+    const g = grid(container)
+    await within(g).findByText('Joinable Class')
+    const emptyCells = Array.from(g.querySelectorAll('[class*="dayEmpty"]'))
+    // One lesson lands on a single day; the other six days get the placeholder.
+    expect(emptyCells).toHaveLength(6)
+    expect(emptyCells[0]).toHaveTextContent('No sessions')
+  })
+
   it('renders all lesson states side by side', async () => {
     const fake = new FakeArbox([fx.joinable(), fx.full(), fx.booked(), fx.onStandby(), fx.past()])
     const { container } = renderPage(fake)

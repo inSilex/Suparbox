@@ -350,6 +350,9 @@ export function WeeklySchedulePage(props: {
                     <LessonCard key={`${l.id}-${l.time}-${l.date}`} lesson={l} isPast={past} booked={booked} onStandby={onStandby} standbyPos={standbyPos} busy={actionBusy[l.id]} boxLabel={boxLabel(l)} coachName={coachFullName(l)} bookingsLabel={bookingsLabel(l)} waitlistLabel={waitlistLabel(l)} hasFriends={!!(friends && friends.length > 0)} friendIds={friendIds} isRegistrationDisabled={regDisabled} isInAutoSignup={props.autoSignupSet?.has(l.id)} onToggleAutoSignup={() => props.onAutoSignupToggle?.(l)} onOpenInvite={() => setInviteLesson(l)} onSubscribe={() => handleSubscribe(l)} onUnsubscribe={() => handleUnsubscribe(l)} onJoinStandby={() => handleJoinStandby(l)} onLeaveStandby={() => handleLeaveStandby(l)} rootClassName={`${weeklyScheduleStyles.lessonRow} ${past ? weeklyScheduleStyles.lessonRowPast : ''} ${booked ? weeklyScheduleStyles.lessonRowBooked : ''} ${onStandby ? weeklyScheduleStyles.lessonRowStandby : ''} ${isHighlighted ? weeklyScheduleStyles.lessonHighlight : ''} ${regDisabled ? weeklyScheduleStyles.lessonRowDisabled : ''}`} />
                   )
                 })}
+                {!loading && dayLessons.length === 0 && (
+                  <div className={weeklyScheduleStyles.dayEmpty}>No sessions</div>
+                )}
               </div >
             </div >
           )

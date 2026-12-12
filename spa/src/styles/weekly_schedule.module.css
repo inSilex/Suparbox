@@ -78,6 +78,19 @@
   min-height: 100px;
 }
 
+/* Desktop week-grid placeholder for a day with no lessons — a distinct
+   muted, dashed cell so an empty day reads as intentional, not broken. */
+.dayEmpty {
+  margin-top: 2px;
+  padding: 12px 8px;
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  opacity: 0.55;
+  font-size: 12px;
+  text-align: center;
+}
+
 /* Lesson Row */
 .lessonRow {
   background: var(--bg-card);
