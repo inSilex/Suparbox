@@ -20,6 +20,7 @@ export function BookingsPage(props: {
   actionBusy?: Record<number, boolean>
   onRefresh?: () => void
   googleConnected?: boolean
+  googleConfigured?: boolean
   onConnectGoogle?: () => void
   onManualSync?: () => void
   onCancelSync?: () => void
@@ -34,7 +35,7 @@ export function BookingsPage(props: {
 }) {
   const {
     lessons, onUnsubscribe, onSyncBooking, onUnsyncBooking, onInviteFriend, friends, currentUserId, syncedLessonIds, actionBusy, onRefresh,
-    googleConnected, onConnectGoogle, onManualSync, onCancelSync, syncStatus, syncBusy,
+    googleConnected, googleConfigured = true, onConnectGoogle, onManualSync, onCancelSync, syncStatus, syncBusy,
     syncOnLaunch, onToggleSyncOnLaunch, syncCompleteAt, autoSignupLessons, onRemoveAutoSignup,
     onDismissSyncError
   } = props
@@ -141,7 +142,7 @@ export function BookingsPage(props: {
         {!sectionCollapsed && (
           <>
             <p className={bookingsStyles.syncDescription}>Automatically sync your Arbox bookings to Google Calendar. Upcoming sessions will appear as calendar events, and cancelled classes will be removed.</p>
-            {!googleConnected && syncStatus !== 'error' && (
+            {!googleConnected && syncStatus !== 'error' && googleConfigured && (
               <p className={bookingsStyles.syncNote}>You need to connect your Google account first before any syncing can happen.</p>
             )}
             {syncStatus === 'error' && (
@@ -181,15 +182,24 @@ export function BookingsPage(props: {
           ) : (
             <>
               {!googleConnected ? (
-                // In the error state the alert above owns the actions
-                // (Reconnect / Dismiss) — no separate Connect button.
-                syncStatus !== 'error' && (
-                  <button
-                    className={`${componentStyles.btn} ${bookingsStyles.btnConnect}`}
-                    onClick={onConnectGoogle}
-                  >
-                    Connect Google
-                  </button>
+                !googleConfigured ? (
+                  // No credentials compiled in: a deployment problem, not
+                  // something the user can act on — inform inline, no toast.
+                  <p className={bookingsStyles.syncConfigNote}>
+                    Google Calendar sync is not configured for this environment.
+                    {' '}Set <code>VITE_GOOGLE_CLIENT_ID</code> / <code>VITE_GOOGLE_CLIENT_SECRET</code> to enable it.
+                  </p>
+                ) : (
+                  // In the error state the alert above owns the actions
+                  // (Reconnect / Dismiss) — no separate Connect button.
+                  syncStatus !== 'error' && (
+                    <button
+                      className={`${componentStyles.btn} ${bookingsStyles.btnConnect}`}
+                      onClick={onConnectGoogle}
+                    >
+                      Connect Google
+                    </button>
+                  )
                 )
               ) : (
                 <>

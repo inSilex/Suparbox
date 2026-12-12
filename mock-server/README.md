@@ -98,9 +98,18 @@ create `spa/.env` (gitignored):
 
 ```
 VITE_ARBOX_BASE_URL=http://localhost:8787
+
+# Optional dummy Google values so local UI testing doesn't hit
+# "VITE_GOOGLE_CLIENT_ID not set" errors. Real Google flows
+# (OAuth consent, refresh) need real credentials.
+VITE_GOOGLE_CLIENT_ID=dummy-local-client-id
+VITE_GOOGLE_CLIENT_SECRET=dummy-local-client-secret
 ```
 
 When the variable is unset, the app talks to the real Arbox API as usual.
+(If you skip the Google vars entirely, `npm run dev`/`vite` in `serve` mode
+falls back to the same dummy values with a console warning — but a production
+build without them disables Google Calendar sync in the UI.)
 
 ## Endpoints implemented
 

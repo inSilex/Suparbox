@@ -10,6 +10,18 @@ import { generateCodeVerifier as genCodeVerifier, generateCodeChallenge as genCo
 function generateCodeVerifier(): string { return genCodeVerifier() }
 function generateCodeChallenge(verifier: string): Promise<string> { return genCodeChallenge(verifier) }
 
+// True when real Google OAuth credentials were compiled into the bundle.
+// Without them the connect / refresh flows cannot work at all, so the UI
+// hides the connect affordances instead of surfacing a config error as a
+// toast (a missing env var is a deployment issue, not user feedback).
+export function isGoogleConfigured(): boolean {
+  try {
+    return Boolean(atob(__GOOGLE_CLIENT_ID__)) && Boolean(atob(__GOOGLE_CLIENT_SECRET__))
+  } catch {
+    return false
+  }
+}
+
 export function useSync() {
   const [googleToken, setGoogleToken] = useState<string | null>(null)
   const [arboxCalendarId, setArboxCalendarId] = useState<string | null>(null)
@@ -431,6 +443,7 @@ export function useSync() {
 
   return {
     googleToken,
+    googleConfigured: isGoogleConfigured(),
     arboxCalendarId,
     syncOnLaunch,
     tokenExpiry,

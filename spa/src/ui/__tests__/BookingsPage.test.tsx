@@ -110,4 +110,15 @@ describe('BookingsPage — Google sync error alert', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     expect(screen.queryByText(/Automatically sync your Arbox bookings/)).not.toBeInTheDocument()
   })
+
+  it('shows an inline config note instead of the Connect button when Google is not configured', async () => {
+    renderBookings({ googleConfigured: false })
+    await userEvent.click(screen.getByTitle('Show details'))
+
+    expect(screen.getByText(/not configured for this environment/)).toBeInTheDocument()
+    // No connect affordance — nothing the user can act on, so no button
+    // and no "need to connect" note either.
+    expect(screen.queryByRole('button', { name: 'Connect Google' })).not.toBeInTheDocument()
+    expect(screen.queryByText(/need to connect your Google account/)).not.toBeInTheDocument()
+  })
 })

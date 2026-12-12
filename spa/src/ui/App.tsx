@@ -554,6 +554,7 @@ function AppInner() {
               actionBusy={bookings.bookingBusy}
               onRefresh={() => boxesId && bookings.fetchUserClasses(boxesId)}
               googleConnected={!!sync.googleToken}
+              googleConfigured={sync.googleConfigured}
               onConnectGoogle={handleConnectGoogle}
               onManualSync={handleManualSync}
               onCancelSync={handleDisconnectGoogle}
