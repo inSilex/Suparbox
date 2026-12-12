@@ -1,5 +1,7 @@
 /* Fixed-position toast viewport — the single home for transient feedback.
-   Sits above the bottom tab bar (see layout.module.css fixed bar, z-index 999). */
+   Bottom-center, pinned to the screen; the offset keeps it clear of mobile
+   swipe zones and browser toolbars. (The app's tab bar is sticky at the
+   top, so there is nothing to clear at the bottom.) */
 
 .toastViewport {
   position: fixed;
@@ -11,22 +13,42 @@
   flex-direction: column;
   gap: 8px;
   width: calc(100% - 32px);
-  max-width: 420px;
+  /* 672px = the Material 3 snackbar max-width standard; room for the app's
+     longest messages on one line on desktop. */
+  max-width: 672px;
+  align-items: center;
   pointer-events: none;
 }
 
 .toast {
   pointer-events: auto;
+  /* Shrink-wrap the content: short toasts stay compact, longer messages get a
+     single line up to the viewport cap (672px on desktop) instead of wrapping
+     early. Mobile is unaffected — the viewport is screen-bounded there. */
+  width: fit-content;
+  max-width: 100%;
   display: flex;
   align-items: flex-start;
   gap: 10px;
   padding: 10px 12px;
   border-radius: 10px;
-  border: 1px solid var(--border);
-  background: var(--bg, #fff);
-  color: var(--text-h, #111);
-  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  /* Inverse-surface pattern (Material 3 snackbar): the toast takes the
+     opposite surface from the page — charcoal in light theme, light in dark
+     theme — so it stands out against any background in any theme. */
+  background: #27272a;
+  color: #fafafa;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35), 0 2px 8px rgba(0, 0, 0, 0.22);
   animation: toastIn 180ms ease-out;
+}
+
+@media (prefers-color-scheme: dark) {
+  .toast {
+    border-color: rgba(0, 0, 0, 0.12);
+    background: #f4f4f5;
+    color: #18181b;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6), 0 2px 8px rgba(0, 0, 0, 0.45);
+  }
 }
 
 @keyframes toastIn {
@@ -98,7 +120,9 @@
   background: none;
   border: none;
   cursor: pointer;
-  color: var(--text, #444);
+  /* Inherit the toast surface's text color so it works in both themes. */
+  color: inherit;
+  opacity: 0.7;
   font-size: 13px;
   padding: 2px 4px;
   line-height: 1;

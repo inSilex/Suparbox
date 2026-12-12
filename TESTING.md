@@ -60,6 +60,12 @@ the mock server (this also clears any forced behaviors).
 | `spa/src/test/globalSetup.ts` | Boots/tears down the mock server for the whole run. |
 | `spa/src/test/setup.ts` | jest-dom + fake-indexeddb + RTL cleanup after each test. |
 
+Integration files share **one** mock server for the whole run (booted by `globalSetup`) and its
+state is global — `resetMock()` in `beforeEach` clears it. Vitest therefore runs test files
+**serially** (`fileParallelism: false` in `vitest.config.ts`): with the default file parallelism a
+reset in one file could wipe state mid-sequence in another (this caused intermittent MFA-login
+failures before it was pinned). New files that hit the mock inherit this constraint.
+
 `FakeArbox` mirrors the mock server's semantics so a behavior verified in one layer holds in the
 other:
 
