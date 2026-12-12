@@ -3,6 +3,29 @@ import ReactDOM from 'react-dom/client'
 import { App } from './ui/App'
 import './styles/global.css'
 
+function startApp() {
+  ReactDOM.createRoot(document.getElementById('root')!).render(
+    <React.StrictMode>
+      <App />
+    </React.StrictMode>,
+  )
+}
+
+// Dev-only: install the in-browser Google mock when ?googleMock=<scenario> is
+// set (see src/lib/googleDevMock.ts) BEFORE the app renders — the OAuth code
+// exchange fires in the first effect after the consent redirect, so installing
+// any later would let that one request hit the real Google. Dynamic import
+// keeps production builds free of any of it (import.meta.env.DEV is
+// statically false there, so the whole branch is tree-shaken).
+if (import.meta.env.DEV) {
+  import('./lib/googleDevMock')
+    .then((m) => m.maybeInstallDevGoogleMock())
+    .catch((e) => console.warn('[googleDevMock] failed to install:', e))
+    .finally(startApp)
+} else {
+  startApp()
+}
+
 if ('serviceWorker' in navigator) {
     window.addEventListener('load', async () => {
         console.log('[app] checking for service worker support...')
@@ -58,8 +81,3 @@ if ('serviceWorker' in navigator) {
     console.warn('[app] service workers not supported in this browser')
 }
 
-ReactDOM.createRoot(document.getElementById('root')!).render(
-  <React.StrictMode>
-    <App />
-  </React.StrictMode>,
-)

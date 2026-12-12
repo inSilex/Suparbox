@@ -57,7 +57,9 @@ the mock server (this also clears any forced behaviors).
 | `spa/src/test/fakeClient.ts` | `FakeArbox` — in-memory stub client with mutable lesson state, plus `apiError(status, message)` to build client-shaped error objects (`{ status, url, bodyText }` with an Arbox `messageToUser` body). |
 | `spa/src/test/fixtures.ts` | One lesson factory per UI state (`makeLesson` + `joinable`, `full`, `booked`, `onStandby`, `past`, `locked`). |
 | `spa/src/test/helpers.ts` | `makeClient()` (real client → mock server), `resetMock()`, `weekLessons()`, `currentWeekRange()` (Sunday-start ISO range, same as the SPA sends), `setBehavior()` / `getBehaviors()` (force action endpoints to fail via `/__test/behavior`), `isTrapLesson()` (excludes baked-in trap lessons when hunting natural ones). |
-| `spa/src/test/googleMock.ts` | `installGoogleMock({ refresh, exchange, events })` — fetch-level mock of every Google endpoint the app calls (`oauth2.googleapis.com` token/revoke, `www.googleapis.com/calendar/v3`). Scenarios: `refresh` `'ok' \| 'invalid-session'` (400 `invalid_grant`) \| `'server-error'` (transient 500), `exchange` `'ok' \| 'invalid-session'`, `events` `'ok' \| 'auth-error'` (401 `authError`). The handle records every call (`callsTo(fragment)`) so tests can assert the real code paths were driven. Restore with `vi.unstubAllGlobals()`. |
+| `spa/src/lib/googleMock.ts` | The shared fetch-level mock core: every Google endpoint the app calls (`oauth2.googleapis.com` token/revoke, `www.googleapis.com/calendar/v3`). Scenarios: `refresh` `'ok' \| 'invalid-session'` (400 `invalid_grant`) \| `'server-error'` (transient 500), `exchange` `'ok' \| 'invalid-session'`, `events` `'ok' \| 'auth-error'` (401 `authError`). Non-Google URLs are delegated to an optional `passthrough` (browser mode) or throw (test mode). The handle records every call (`callsTo(fragment)`). Free of vitest imports so both consumers can use it. |
+| `spa/src/test/googleMock.ts` | Vitest wrapper: `installGoogleMock(options)` → `vi.stubGlobal('fetch', …)` over the shared core; restore with `vi.unstubAllGlobals()`. |
+| `spa/src/lib/googleDevMock.ts` | Dev-server browser variant of the same core (see the section below). |
 | `spa/src/test/globalSetup.ts` | Boots/tears down the mock server for the whole run. |
 | `spa/src/test/setup.ts` | jest-dom + fake-indexeddb + RTL cleanup after each test. |
 
@@ -81,6 +83,36 @@ the mock's full-lesson placement, once in the `locked` fixture whose "tomorrow" 
 grid on a Saturday). `locked` uses `enable_registration_time: 1` and picks tomorrow when it is still
 inside the current week, otherwise late today — the registration window stays closed whenever the
 suite runs.
+
+---
+
+## Local Google sync simulation (dev server)
+
+The same mock the test suite uses can run in a real browser, so the full sync
++ error flows are testable locally **without real Google credentials** (the
+dummy `VITE_GOOGLE_CLIENT_ID`/`SECRET` from `spa/.env` are enough):
+
+1. `npm run dev:mock-app` (mock Arbox server + SPA).
+2. Open the app with a scenario: `http://localhost:5173/?googleMock=invalid-session`
+   (the choice persists in `localStorage` under `suparbox.googleMock`; `?googleMock=off` disables).
+3. Log in, then **Bookings → Google Calendar Sync → Connect Google**. The consent
+   screen is simulated: the app bounces back with a fake auth code that the
+   mocked token endpoint exchanges, landing you in the connected state.
+4. From the console:
+   - `__suparboxGoogleDevMock.expireSession()` ages the stored access-token
+     expiry, then **reload** — with the `invalid-session` scenario this drives
+     the real `invalid_grant` path: error toast + alert, auto-expanded section,
+     and the dead credentials auto-cleared from IndexedDB (`SuparboxSyncDB →
+     googleTokens` empty). A further reload shows a clean Disconnected state.
+   - `setScenario('server-error')` flips to a transient 500 live: the same
+     error surfaces, but the refresh token **survives** (not provably dead) and
+     only **Dismiss** clears it.
+   - `calls` / `callsTo(fragment)` show every mocked Google fetch.
+
+Scenarios: `ok`, `invalid-session`, `server-error`, `event-auth-error`.
+Everything is dev-only: the installer is behind `import.meta.env.DEV` and a
+localStorage flag, and the production bundle contains none of it (verified by
+`vite build` + bundle grep).
 
 ---
 

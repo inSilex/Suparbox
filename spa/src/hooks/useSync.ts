@@ -234,7 +234,11 @@ export function useSync() {
 
       const codeChallenge = await generateCodeChallenge(codeVerifier)
 
-      window.location.href = buildAuthUrl(clientId, codeChallenge)
+      const authUrl = buildAuthUrl(clientId, codeChallenge)
+      // Dev-only hook (src/lib/googleDevMock.ts): lets the local Google mock
+      // simulate the consent screen by bouncing back with a fake auth code.
+      const devMock = (window as any).__suparboxGoogleDevMock
+      window.location.href = devMock?.rewriteAuthUrl?.(authUrl) ?? authUrl
     } catch (e: any) {
       setSyncStatus('error')
       setOauthError(`Google authentication failed: ${e?.message || 'Unknown error'}`)
