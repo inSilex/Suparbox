@@ -207,6 +207,19 @@ by default; without it `wrangler dev` has no runtime.)
 4. Expect: system notification, the lesson booked (Bookings page / schedule),
    the IDB entry consumed, and a row in `autoSignupAttempts`.
 
+   The notification arrives in two stages: a silent **“Signing you up…”** appears
+   the moment the (network-bound) sign-up call starts, then the result —
+   **“Auto-signed up!”** or **“Auto-signup failed”** — replaces it in place
+   (same `signup-<id>` tag). This keeps a visible notification imminent after
+   every push, which Safari enforces (it revokes push permission when a push
+   arrives without one).
+
+   To exercise the failure/timeout shapes: DevTools → Network → **Offline**
+   before firing step 3. The provisional notification still appears, and after
+   the 15 s `AbortController` cap on the sign-up fetch a failure notification
+   (“Sign-up timed out — …”) replaces it; the attempt is recorded with the
+   error. (An instant network error skips the timeout and fails immediately.)
+
    In dev, `/sw.js` is served by a Vite middleware (`spa/vite.config.ts`) that
    transforms `src/sw.ts` on the fly — without it the request falls through to
    the SPA's index.html, SW registration fails on MIME type, and none of this

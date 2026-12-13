@@ -293,6 +293,13 @@ async function broadcastToClients(message: BroadcastMessage): Promise<void> {
 }
 
 async function subscribeToLesson(accessToken: string, scheduleId: number, membershipUserId: number): Promise<SubscribeResult> {
+  // Hard cap on the sign-up call: a hung Arbox endpoint would otherwise block
+  // the result notification indefinitely (Safari expects a visible
+  // notification promptly after a push, and the service worker stays alive
+  // for the whole waitUntil). Abort classifies as a failure like any other
+  // network error.
+  const controller = new AbortController()
+  const timeout = setTimeout(() => controller.abort(), 15000)
   try {
     const res = await fetch(`${API_BASE}/api/v2/scheduleUser/insert`, {
       method: 'POST',
@@ -308,6 +315,7 @@ async function subscribeToLesson(accessToken: string, scheduleId: number, member
         membership_user_id: membershipUserId,
         extras: { spot: null },
       }),
+      signal: controller.signal,
     })
 
     if (!res.ok) {
@@ -367,7 +375,12 @@ async function subscribeToLesson(accessToken: string, scheduleId: number, member
       return { success: true }
     }
   } catch (err: any) {
+    if (err?.name === 'AbortError') {
+      return { success: false, error: 'Sign-up timed out — check your schedule to see if it went through.' }
+    }
     return { success: false, error: err?.message || 'Network error during signup' }
+  } finally {
+    clearTimeout(timeout)
   }
 }
 
@@ -407,6 +420,20 @@ async function processAutoSignups(): Promise<void> {
 
       const lessonLabel = `${lesson.box_categories?.name || ''} ${lesson.coach?.full_name || ''}`.trim()
 
+      // In-progress notification BEFORE the sign-up call: it is network-bound
+      // and can take seconds (or hang up to the 15s cap), while Safari revokes
+      // push permission when a push arrives without a prompt visible
+      // notification. The result notifications below reuse the same tag, so
+      // they replace this one in place instead of stacking. Silent: it is a
+      // progress indicator, not an event.
+      await self.registration.showNotification('Signing you up…', {
+        body: lessonLabel ? `Working on your sign-up for ${lessonLabel}…` : 'Working on your lesson sign-up…',
+        icon: '/logo.png',
+        tag: `signup-${scheduleId}`,
+        silent: true,
+        data: { url: `/schedule?highlight=${scheduleId}` },
+      })
+
       const result = await subscribeToLesson(token.accessToken, scheduleId, membershipUserId)
 
       if (result.success) {
@@ -423,10 +450,9 @@ async function processAutoSignups(): Promise<void> {
           location: lesson.locations_box?.location ?? undefined,
         })
 
-        // Notify FIRST: Safari revokes push permission when a push arrives
-        // without a visible notification. Calendar sync is best-effort and
-        // used to run before the notification — a token hiccup there (the
-        // `continue` below) would silently swallow it.
+        // Result replaces the in-progress notification via the shared tag.
+        // It fires before the best-effort calendar sync: a token hiccup there
+        // (the `continue` below) must not swallow the notification.
         await broadcastToClients({ type: 'auto-signup-result', lesson_id: scheduleId, success: true, lesson_title: lessonLabel })
         await self.registration.showNotification('Auto-signed up!', {
           body: lessonLabel || 'You\'ve been signed up for the lesson.',
