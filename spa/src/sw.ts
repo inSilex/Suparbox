@@ -20,7 +20,15 @@ import type { ArboxTokens as AuthToken, ArboxLesson as AutoSignupLesson, ArboxAp
 import { refreshAccessToken, isTokenFresh } from './lib/tokenRefresh'
 import { saveGoogleToken, saveGoogleTokenExpiry } from './services/syncStorage'
 
-const API_BASE = 'https://apiappv2.arboxapp.com'
+// Mirror api/arbox.ts: the app reads VITE_ARBOX_BASE_URL, and the service
+// worker must too — otherwise local testing (or any non-production deploy)
+// would auto-sign users up against the real Arbox API while the UI talks to
+// a mock. Falls back to production when unset.
+const API_BASE = (() => {
+  const raw = (import.meta.env.VITE_ARBOX_BASE_URL ?? '').trim()
+  if (!raw) return 'https://apiappv2.arboxapp.com'
+  return raw.endsWith('/') ? raw.slice(0, -1) : raw
+})()
 
 interface AutoSignupAttempt {
   lesson_id: number
@@ -371,8 +379,8 @@ self.addEventListener('activate', () => {
   return clients.claim()
 })
 
-self.addEventListener('push', (event: PushEvent) => {
-  event.waitUntil((async () => {
+async function processAutoSignups(): Promise<void> {
+  await (async () => {
     const token = await getAuthToken()
     if (!token) {
       await self.registration.showNotification('Auto-signup failed', {
@@ -463,8 +471,23 @@ self.addEventListener('push', (event: PushEvent) => {
         })
       }
     }
-  })())
+  })()
+}
+
+self.addEventListener('push', (event: PushEvent) => {
+  event.waitUntil(processAutoSignups())
 })
+
+// Dev-only test hook: run the auto-signup flow without a real push service.
+// From the page console (works in any browser, incl. Firefox):
+//   navigator.serviceWorker.ready.then(r => r.active?.postMessage({ type: 'simulate-push' }))
+if (import.meta.env.DEV) {
+  self.addEventListener('message', (event: MessageEvent) => {
+    if ((event.data as { type?: string } | null)?.type === 'simulate-push') {
+      event.waitUntil(processAutoSignups())
+    }
+  })
+}
 
 self.addEventListener('notificationclick', (event: NotificationEvent) => {
   event.notification.close()

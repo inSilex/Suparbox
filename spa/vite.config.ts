@@ -1,8 +1,33 @@
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import dotenv from 'dotenv'
 
 dotenv.config()
+
+// The rollup `sw` entry only exists in production builds. In dev, a request
+// for /sw.js would fall through to the SPA index.html (MIME text/html), so
+// service worker registration silently fails and the push/auto-signup flow
+// can never be exercised locally. Serve the Vite-transformed src/sw.ts at
+// /sw.js instead so the full push chain works against the dev server.
+function serveSwInDev(): Plugin {
+  return {
+    name: 'serve-sw-in-dev',
+    apply: 'serve',
+    configureServer(server) {
+      server.middlewares.use('/sw.js', async (_req, res, next) => {
+        try {
+          const result = await server.transformRequest('/src/sw.ts')
+          if (!result?.code) return next()
+          res.setHeader('Content-Type', 'application/javascript')
+          res.setHeader('Cache-Control', 'no-store')
+          res.end(result.code)
+        } catch (err) {
+          next(err)
+        }
+      })
+    },
+  }
+}
 
 export default defineConfig(({ command }) => {
   // Dev server falls back to dummy Google credentials so local UI testing
@@ -20,7 +45,7 @@ export default defineConfig(({ command }) => {
   }
 
   return {
-    plugins: [react()],
+    plugins: [react(), serveSwInDev()],
     server: {
       host: ['localhost'],
     },

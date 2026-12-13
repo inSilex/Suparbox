@@ -149,6 +149,107 @@ localStorage flag, and the production bundle contains none of it (verified by
 
 ---
 
+## Push & auto-signup (dev server)
+
+The alarm flow spans four pieces: the **app** (toggle → subscribe → worker),
+the **worker** (D1 + cron → web-push), the **service worker** (push event →
+book via API → notify), and the **mock Arbox server** (booking target).
+
+### How the mechanism works
+
+1. **Toggle on** (`App.tsx`): asks notification permission, calls
+   `pushManager.subscribe` with `VITE_VAPID_PUBLIC_KEY`, then POSTs
+   subscription + lesson + membership to the alarm worker
+   (`VITE_ALARM_WORKER_URL`). The worker stores a `pending_alarms` row (D1)
+   with `alarm_time` rounded **up to the next 15-minute boundary** and returns
+   it; the app mirrors lesson + `membership_id` + `alarm_time` into IDB
+   (`SuparboxSyncDB → autoSignupLessons`, keyed by lesson id).
+2. **Worker cron** (every 15 min): selects due rows, builds a VAPID-signed,
+   aes128gcm-encrypted web-push request (`@pushforge/builder`; **endpoints must
+   be HTTPS**) and POSTs it to the subscription's push-service endpoint, then
+   deletes the row. The payload is intentionally empty — the push is a *wake-up
+   signal*; all booking data lives in the SW's IDB.
+3. **SW push handler** (`sw.ts → processAutoSignups`): reads the auth token +
+   `autoSignupLessons` from IDB, and for every lesson whose `alarm_time` is due
+   POSTs `/api/v2/scheduleUser/insert` (honours `VITE_ARBOX_BASE_URL`, so local
+   testing hits the mock). Success → consume the IDB entry, record an attempt,
+   optional Google calendar sync, broadcast `auto-signup-result`, notify.
+   Failure → same, with the error recorded + surfaced.
+
+### Setup
+
+```bash
+npm run dev:mock-app                                        # mock :8787 + SPA :5173
+cd worker && npx wrangler dev --port 8788 --test-scheduled  # worker (:8787 is taken by the mock)
+```
+
+`worker/.dev.vars` (gitignored) holds the dev VAPID private key + contact email;
+the matching public key is `VITE_VAPID_PUBLIC_KEY` in `spa/.env`, alongside
+`VITE_ALARM_WORKER_URL=http://localhost:8788`. (`workerd`'s postinstall is
+allow-listed via `allowScripts` in the root `package.json` — npm 12 blocks it
+by default; without it `wrangler dev` has no runtime.)
+
+### Browser flow, any browser (no push service needed)
+
+1. Log in, pick a **future** lesson, toggle its auto-signup alarm **on**
+   (grant the permission prompt). The IDB entry's `alarm_time` is ≥ ~15 min out.
+2. Make it due immediately — console:
+   ```js
+   indexedDB.open('SuparboxSyncDB', 8).onsuccess = e => {
+     const s = e.target.result.transaction('autoSignupLessons', 'readwrite').objectStore('autoSignupLessons');
+     s.getAll().onsuccess = ev => ev.target.result.forEach(l => s.put({ ...l, alarm_time: new Date(Date.now() - 60e3).toISOString() }));
+   };
+   ```
+3. Fire the flow — console (dev-only hook, behind `import.meta.env.DEV`):
+   ```js
+   navigator.serviceWorker.ready.then(r => r.active?.postMessage({ type: 'simulate-push' }));
+   ```
+4. Expect: system notification, the lesson booked (Bookings page / schedule),
+   the IDB entry consumed, and a row in `autoSignupAttempts`.
+
+   In dev, `/sw.js` is served by a Vite middleware (`spa/vite.config.ts`) that
+   transforms `src/sw.ts` on the fly — without it the request falls through to
+   the SPA's index.html, SW registration fails on MIME type, and none of this
+   can run. (It also means the SW honours `VITE_ARBOX_BASE_URL` like the app.)
+
+The **real** push path works too with the worker running: keep the alarm set
+with its future `alarm_time`, then `curl http://localhost:8788/__scheduled`
+fires the cron; the worker pushes to the browser's real push service (Chrome →
+FCM, Firefox → Mozilla autopush) and the open browser receives it. Use the
+`simulate-push` hook for deterministic, offline testing instead.
+
+### Worker-side, no browser
+
+```bash
+# Register an alarm with a fake subscription. The endpoint must be HTTPS
+# (pushforge validates it, so a local http sink won't do); httpbin answers
+# the 201 the worker treats as delivered:
+curl -s -X POST http://localhost:8788/ -H 'Content-Type: application/json' -d '{
+  "alarm_time": "2026-01-01T00:00:00.000Z",
+  "subscription_json": "{\"endpoint\":\"https://httpbin.org/status/201\",\"keys\":{\"p256dh\":\"<base64url P-256 public key>\",\"auth\":\"<base64url 16 bytes>\"}}",
+  "booking_json": "{\"lesson_id\":9002}"
+}'
+# Inspect pending alarms (also how you confirm a row was consumed):
+curl -s http://localhost:8788/
+# Fire the cron (wrangler --test-scheduled). Watch the wrangler log:
+curl -s http://localhost:8788/__scheduled
+#   → "Alarm triggered: …" + "Notification sent", and the row is deleted.
+```
+
+The mock also exposes `/__test/push-inbox` (POST records a web-push-shaped
+request — VAPID header + base64 body — and replies 201 like a push service;
+GET inspects, DELETE clears) for harnesses that act as a push service
+themselves.
+
+### Known issue
+
+A per-alarm exception in the worker's cron loop (e.g. an invalid subscription
+endpoint) aborts the whole run **and the failing row is never deleted** — one
+poisoned subscription blocks every later alarm forever. Candidate fix: per-row
+try/catch + delete-or-quarantine on failure.
+
+---
+
 ## News freshness & auto-open (dev server)
 
 Fresh club news and lesson invitations open the app directly on the News tab — once

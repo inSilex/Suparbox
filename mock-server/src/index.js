@@ -25,6 +25,10 @@ const mfaSessions = new Map() // mfa id -> email
 const forcedBehaviors = new Map()
 const BEHAVIOR_OPS = ['subscribe', 'unsubscribe', 'joinStandby', 'leaveStandby', 'invite']
 
+// Test-only: inbox for the fake push-service endpoint below (web-push
+// requests the alarm worker sends during local testing). Capped at 20.
+const pushInbox = []
+
 function consumeBehavior(op) {
   const entry = forcedBehaviors.get(op)
   if (!entry) return null
@@ -166,6 +170,34 @@ const routes = [
   // Lists every baked-in trap lesson (id, date, failure modes) so tests and
   // humans can discover them without digging through data.js.
   ['GET', /^\/__test\/traps$/, () => ({ traps: listTraps() }), { public: true }],
+
+  // --- test-only: fake push-service endpoint ------------------------------
+  // The alarm worker (worker/src/index.ts) POSTs a web-push request to the
+  // endpoint advertised by the subscription. Point a fake subscription's
+  // endpoint here and local worker runs deliver "pushes" to this inbox
+  // instead of a real push service (FCM / Mozilla autopush). Replies 201
+  // like a real push service; GET inspects, DELETE clears.
+  ['POST', /^\/__test\/push-inbox$/, async (req, res) => {
+    const chunks = []
+    for await (const chunk of req) chunks.push(chunk)
+    const body = Buffer.concat(chunks)
+    pushInbox.push({
+      received_at: new Date().toISOString(),
+      authorization: req.headers.authorization ?? null,
+      'content-encoding': req.headers['content-encoding'] ?? null,
+      'content-type': req.headers['content-type'] ?? null,
+      ttl: req.headers.ttl ?? null,
+      body_bytes: body.length,
+      body_base64: body.toString('base64'),
+    })
+    if (pushInbox.length > 20) pushInbox.shift()
+    res.writeHead(201, corsHeaders())
+    return res.end(JSON.stringify({ ok: true }))
+  }, { public: true, raw: true }],
+
+  ['GET', /^\/__test\/push-inbox$/, () => ({ inbox: pushInbox }), { public: true }],
+
+  ['DELETE', /^\/__test\/push-inbox$/, () => { pushInbox.length = 0; return { ok: true } }, { public: true }],
 
   // --- auth / misc ---
   ['POST', /^\/api\/v2\/whiteLabel\/properties$/, () => ({ data: { name: 'Suparbox Mock' } }), { public: true }],
@@ -364,8 +396,10 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 401, { error: { messageToUser: 'Authentication required. Please log in.' } })
   }
 
-  const body = await readJsonBody(req)
-  if (body === null) {
+  // Routes with `raw: true` receive the unparsed request stream instead (the
+  // push-service simulator gets an encrypted binary web-push body).
+  const body = opts.raw ? undefined : await readJsonBody(req)
+  if (!opts.raw && body === null) {
     return sendJson(res, 400, { error: { messageToUser: 'Invalid JSON body.' } })
   }
 
