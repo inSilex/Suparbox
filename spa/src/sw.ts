@@ -393,18 +393,49 @@ self.addEventListener('activate', () => {
 })
 
 async function processAutoSignups(): Promise<void> {
+  try {
+    await runAutoSignups()
+  } catch (err: any) {
+    // Safari treats silent pushes as a broken promise: it revokes
+    // notification permission and, after repeated misses, deletes the push
+    // subscription for the whole origin. Nothing may exit without a visible
+    // notification.
+    try {
+      await self.registration.showNotification('Auto-signup failed', {
+        body: err?.message || 'Something went wrong while signing you up.',
+        icon: '/logo.png',
+        tag: 'signup-status',
+      })
+    } catch {
+      // notification itself failed — nothing left we can do
+    }
+  }
+}
+
+async function runAutoSignups(): Promise<void> {
   await (async () => {
     const token = await getAuthToken()
     if (!token) {
       await self.registration.showNotification('Auto-signup failed', {
         body: 'Not authenticated. Please log in to the app.',
         icon: '/logo.png',
+        tag: 'signup-status',
       })
       return
     }
 
     const lessons = await getAutoSignupLessons()
-    if (!lessons.length) return
+    if (!lessons.length) {
+      // Worker alarm rows exist but the local store doesn't (cleared site
+      // data, lost IDB). Staying silent would violate Safari's show-a-
+      // notification contract, so surface the divergence instead.
+      await self.registration.showNotification('Suparbox', {
+        body: 'No pending lesson sign-ups were found — turn an alarm back on if you expected one.',
+        icon: '/logo.png',
+        tag: 'signup-status',
+      })
+      return
+    }
 
     const now = new Date()
     const upcomingLessons = lessons.filter((lesson: AutoSignupLesson) => {
@@ -413,10 +444,16 @@ async function processAutoSignups(): Promise<void> {
       return alarmTime <= now
     })
 
+    let processed = 0
+    let skipped = 0
     for (const lesson of upcomingLessons) {
       const scheduleId = lesson.id
       const membershipUserId = lesson.membership_id ?? null
-      if (!membershipUserId) continue
+      if (!membershipUserId) {
+        skipped++
+        continue
+      }
+      processed++
 
       const lessonLabel = `${lesson.box_categories?.name || ''} ${lesson.coach?.full_name || ''}`.trim()
 
@@ -426,13 +463,17 @@ async function processAutoSignups(): Promise<void> {
       // notification. The result notifications below reuse the same tag, so
       // they replace this one in place instead of stacking. Silent: it is a
       // progress indicator, not an event.
-      await self.registration.showNotification('Signing you up…', {
-        body: lessonLabel ? `Working on your sign-up for ${lessonLabel}…` : 'Working on your lesson sign-up…',
-        icon: '/logo.png',
-        tag: `signup-${scheduleId}`,
-        silent: true,
-        data: { url: `/schedule?highlight=${scheduleId}` },
-      })
+      try {
+        await self.registration.showNotification('Signing you up…', {
+          body: lessonLabel ? `Working on your sign-up for ${lessonLabel}…` : 'Working on your lesson sign-up…',
+          icon: '/logo.png',
+          tag: `signup-${scheduleId}`,
+          silent: true,
+          data: { url: `/schedule?highlight=${scheduleId}` },
+        })
+      } catch {
+        // best effort — the result notification below is what matters
+      }
 
       const result = await subscribeToLesson(token.accessToken, scheduleId, membershipUserId)
 
@@ -453,7 +494,11 @@ async function processAutoSignups(): Promise<void> {
         // Result replaces the in-progress notification via the shared tag.
         // It fires before the best-effort calendar sync: a token hiccup there
         // (the `continue` below) must not swallow the notification.
-        await broadcastToClients({ type: 'auto-signup-result', lesson_id: scheduleId, success: true, lesson_title: lessonLabel })
+        try {
+          await broadcastToClients({ type: 'auto-signup-result', lesson_id: scheduleId, success: true, lesson_title: lessonLabel })
+        } catch {
+          // UI refresh is best-effort; the notification is the contract
+        }
         await self.registration.showNotification('Auto-signed up!', {
           body: lessonLabel || 'You\'ve been signed up for the lesson.',
           icon: '/logo.png',
@@ -492,7 +537,11 @@ async function processAutoSignups(): Promise<void> {
           lesson_end_time: lesson.end_time ?? undefined,
           location: lesson.locations_box?.location ?? undefined,
         })
-        await broadcastToClients({ type: 'auto-signup-result', lesson_id: scheduleId, success: false, lesson_title: lessonLabel, error: result.error })
+        try {
+          await broadcastToClients({ type: 'auto-signup-result', lesson_id: scheduleId, success: false, lesson_title: lessonLabel, error: result.error })
+        } catch {
+          // UI refresh is best-effort; the notification is the contract
+        }
         await self.registration.showNotification('Auto-signup failed', {
           body: result.error ? `${result.error}` : (lessonLabel ? `Could not sign you up for ${lessonLabel}.` : 'Could not sign you up. Check the app.'),
           icon: '/logo.png',
@@ -500,6 +549,18 @@ async function processAutoSignups(): Promise<void> {
           data: { url: `/schedule?highlight=${scheduleId}` },
         })
       }
+    }
+
+    if (!processed) {
+      // Nothing was signed up — no lesson was due (device clock skew) or
+      // every entry was skipped. The push still owes a visible notification.
+      await self.registration.showNotification('Suparbox', {
+        body: skipped
+          ? 'Some pending sign-ups are missing account details and were skipped.'
+          : 'No lesson sign-ups were due right now.',
+        icon: '/logo.png',
+        tag: 'signup-status',
+      })
     }
   })()
 }

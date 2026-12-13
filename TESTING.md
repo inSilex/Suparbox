@@ -211,8 +211,13 @@ by default; without it `wrangler dev` has no runtime.)
    the moment the (network-bound) sign-up call starts, then the result —
    **“Auto-signed up!”** or **“Auto-signup failed”** — replaces it in place
    (same `signup-<id>` tag). This keeps a visible notification imminent after
-   every push, which Safari enforces (it revokes push permission when a push
-   arrives without one).
+   every push: WebKit gives the service worker 30 s to call
+   `showNotification()` per push and **deletes the origin's push subscription
+   after three silent pushes** — permission can't be re-asked without the
+   user visiting Settings. Consequently *every* exit of the push handler
+   notifies, including the divergence cases (no local alarms, nothing due,
+   corrupt entries, unexpected errors), which show a tagged “Suparbox”
+   status instead of staying silent.
 
    To exercise the failure/timeout shapes: DevTools → Network → **Offline**
    before firing step 3. The provisional notification still appears, and after
