@@ -28,7 +28,6 @@ function useInstallPrompt() {
   const [prompt, setPrompt] = useState<BeforeInstallPromptEvent | null>(null)
   const [dismissed, setDismissed] = useState(false)
   const [installed, setInstalled] = useState(false)
-  const [showInstalledMessage, setShowInstalledMessage] = useState(false)
   const platform = useMemo(() => detectPlatform(), [])
 
   useEffect(() => {
@@ -59,12 +58,12 @@ function useInstallPrompt() {
   function install() {
     if (!prompt) return
     prompt.prompt().catch(() => {})
+    // Mark installed as soon as the user accepts: appinstalled can lag behind
+    // (or not fire at all in some edge cases), and AppInner reacts to this
+    // flag by closing the dialog and showing the success toast.
     prompt.userChoice.then((choice) => {
       setPrompt(null)
-      if (choice.outcome === 'accepted') {
-        localStorage.setItem('suparbox.installAccepted', '1')
-        setShowInstalledMessage(true)
-      }
+      if (choice.outcome === 'accepted') setInstalled(true)
     }).finally(() => setPrompt(null))
   }
 
@@ -72,10 +71,6 @@ function useInstallPrompt() {
     setDismissed(true)
     localStorage.setItem('suparbox.installDismissed', '1')
     setPrompt(null)
-  }
-
-  function closeInstalledMessage() {
-    setShowInstalledMessage(false)
   }
 
   // Platforms with an install path: iOS (share-sheet instructions — the only
@@ -86,7 +81,7 @@ function useInstallPrompt() {
     !platform.isStandalone && !installed && !dismissed &&
     (platform.isIOS || platform.isChromium || platform.isFirefoxAndroid)
 
-  return { prompt, dismissed, installed, install, dismiss, showInstalledMessage, closeInstalledMessage, platform, canOfferInstall }
+  return { prompt, dismissed, installed, install, dismiss, platform, canOfferInstall }
 }
 
 
@@ -557,6 +552,16 @@ function AppInner() {
   }, [client, showToast])
 
   const install = useInstallPrompt()
+
+  // Install succeeded (prompt accepted, or appinstalled fired): the dialog has
+  // done its job — close it and confirm with a toast, consistent with every
+  // other action in the app.
+  useEffect(() => {
+    if (!install.installed) return
+    setInstallDialogOpen(false)
+    showToast('success', 'Suparbox installed!', 'Launch it from your desktop or app list.')
+  }, [install.installed, showToast])
+
   const installFooterProps = { canOfferInstall: install.canOfferInstall, onOpenDialog: () => setInstallDialogOpen(true) }
   const installDialog = (
     <InstallDialog
@@ -717,13 +722,6 @@ function AppInner() {
 
           <Footer install={installFooterProps} />
           {installDialog}
-
-          {install.showInstalledMessage && (
-            <div style={{ position: 'fixed', top: 0, left: 0, right: 0, background: '#1a1a2e', borderBottom: '1px solid var(--border)', padding: '12px 24px', color: 'var(--text-h)', fontSize: 14, zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <span>Successfully installed!</span>
-              <button onClick={install.closeInstalledMessage} style={{ background: 'none', border: 'none', color: '#888', cursor: 'pointer', fontSize: 16, padding: 0 }}>✕</button>
-            </div>
-          )}
 
           {pendingAutoSignupAttempts.length > 0 && (
             <AutoSignupResultModal attempts={pendingAutoSignupAttempts} onClose={dismissAutoSignupResults} />
