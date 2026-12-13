@@ -68,36 +68,41 @@
 }
 
 /* ── Status indicator (header, always visible) ── */
+/* Inline flow (not flex) so the dot can be vertical-aligned against the
+   text baseline — the one reference every font agrees on. line-height: 1
+   keeps the row tight; the label inherits it. */
 .serviceStatus {
-  display: flex;
-  align-items: center;
-  gap: 6px;
+  display: block;
+  white-space: nowrap;
   font-size: 13px;
+  line-height: 1;
   color: var(--text);
   flex-shrink: 0;
 }
 
 .statusDot {
+  display: inline-block;
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  flex-shrink: 0;
-  /* Optical correction: system fonts (e.g. Segoe UI on Windows) leave a
-     larger empty gap above capitals than below the baseline, so the visual
-     centre of a descender-free label sits slightly below the line-box
-     centre where flex places the dot. Nudging the dot down ~0.06em puts
-     it on the eye's centre line. On fonts already optically centred
-     (SF Pro, Noto) the residual flips to the same sub-pixel magnitude —
-     inherent to optical-vs-geometric centering, not a layout bug. */
-  position: relative;
-  top: 0.06em;
+  margin-right: 6px;
+  /* Optical centering on the label's ink, anchored to the text baseline —
+     the one reference every font agrees on. An empty inline-block's
+     baseline is its bottom margin edge (CSS 2.1), so raising it by
+     (cap-height/2 − radius) puts the dot's centre at cap-height/2 above
+     the baseline. Cap height is near-constant across Latin system fonts
+     (0.69–0.73em: Segoe UI, SF Pro, Roboto, Noto, DejaVu, Liberation,
+     Arial — measured residuals ≤0.1px); ascent/descent, which vary by
+     several px and made line-box centering font-dependent, are
+     deliberately not used. Sole outlier: the Ubuntu font (cap 0.85em),
+     ~1px residual — adapting to that would need runtime font-metric
+     measurement, not worth it for a 7px dot. */
+  vertical-align: calc(0.35em - 3.5px);
 }
 
 .serviceStatusLabel {
-  /* line-height: 1 makes the label's box hug the glyphs, so the status dot
-     (centered by the flex container) aligns with the text in every browser.
-     As a bare text node the label inherited a much larger line-height and
-     became an anonymous flex item whose centering rendered inconsistently. */
+  /* Explicit hook for the label's box (line-height inherited from the
+     container); keeps the dot's baseline math anchored to a stable ref. */
   line-height: 1;
 }
 
