@@ -9,7 +9,7 @@ export function LoginPage(props: {
   onLogin: (input: { email: string; password: string }) => Promise<void>
   onMfaRequest: (input: { type: 'email' | 'phone'; value: string }) => Promise<number>
   onMfaLogin: (input: { type: 'email' | 'phone'; value: string; code: string; id: number }) => Promise<void>
-  install?: { prompt: BeforeInstallPromptEvent | null; dismissed: boolean; install: () => void }
+  install?: { canOfferInstall: boolean; onOpenDialog: () => void }
 }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')

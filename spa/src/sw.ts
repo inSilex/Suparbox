@@ -423,6 +423,18 @@ async function processAutoSignups(): Promise<void> {
           location: lesson.locations_box?.location ?? undefined,
         })
 
+        // Notify FIRST: Safari revokes push permission when a push arrives
+        // without a visible notification. Calendar sync is best-effort and
+        // used to run before the notification — a token hiccup there (the
+        // `continue` below) would silently swallow it.
+        await broadcastToClients({ type: 'auto-signup-result', lesson_id: scheduleId, success: true, lesson_title: lessonLabel })
+        await self.registration.showNotification('Auto-signed up!', {
+          body: lessonLabel || 'You\'ve been signed up for the lesson.',
+          icon: '/logo.png',
+          tag: `signup-${scheduleId}`,
+          data: { url: `/schedule?highlight=${scheduleId}` },
+        })
+
         try {
           const autoSyncEnabled = await getAutoSyncEnabled()
           if (autoSyncEnabled) {
@@ -440,14 +452,6 @@ async function processAutoSignups(): Promise<void> {
         } catch {
           // ignore calendar sync errors
         }
-
-        await broadcastToClients({ type: 'auto-signup-result', lesson_id: scheduleId, success: true, lesson_title: lessonLabel })
-        await self.registration.showNotification('Auto-signed up!', {
-          body: lessonLabel || 'You\'ve been signed up for the lesson.',
-          icon: '/logo.png',
-          tag: `signup-${scheduleId}`,
-          data: { url: `/schedule?highlight=${scheduleId}` },
-        })
       } else {
         await removeAutoSignupLesson(scheduleId)
         await saveAutoSignupAttempt({

@@ -1,12 +1,21 @@
 import layoutStyles from '../styles/layout.module.css'
 
+export interface FooterInstallProps {
+  /** False when running standalone, already installed, dismissed, or on a
+   *  platform with no install path (desktop Safari/Firefox — where push
+   *  works in the tab anyway). */
+  canOfferInstall: boolean
+  /** Opens the platform-aware install dialog (never a direct prompt). */
+  onOpenDialog: () => void
+}
+
 interface FooterProps {
-  install?: { prompt: BeforeInstallPromptEvent | null; dismissed: boolean; install: () => void }
+  install?: FooterInstallProps
 }
 
 export function Footer({ install }: FooterProps) {
   const hasGitHub = import.meta.env.VITE_GITHUB_URL
-  const hasInstall = install?.prompt && !install.dismissed
+  const hasInstall = !!install?.canOfferInstall
 
   if (!hasGitHub && !hasInstall) return null
 
@@ -18,8 +27,8 @@ export function Footer({ install }: FooterProps) {
       {hasInstall ? (
         <>
           <span className={layoutStyles.footerSeparator}>|</span>
-          <a href="#" onClick={(e) => { e.preventDefault(); install.install(); }} className={layoutStyles.footerItem}>
-            Install to homescreen
+          <a href="#" onClick={(e) => { e.preventDefault(); install!.onOpenDialog(); }} className={layoutStyles.footerItem}>
+            Install app
           </a>
         </>
       ) : null}

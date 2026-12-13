@@ -268,6 +268,42 @@ once the key is restored).
 
 ---
 
+## Install UI & platform detection (dev server)
+
+The app gates lesson alarms by platform (`spa/src/lib/platform.ts`, dependency-free):
+
+| Platform | Footer “Install app” link | Alarm toggle behaviour |
+|---|---|---|
+| iOS/iPadOS Safari tab | shown | blocked → install dialog (Share → Add to Home Screen); pre-16.4 shows an update warning |
+| iOS home-screen app (16.4+) | hidden | normal flow (permission prompt on first alarm) |
+| In-app webviews (Instagram, Facebook…) | shown | blocked → “Open in Safari” toast |
+| Desktop Safari / Firefox | hidden | no push in tab → “can’t run lesson alarms” toast |
+| Chromium (desktop + Android) | shown | native `beforeinstallprompt` button if available, else menu instructions |
+| Firefox Android | shown | menu instructions (“Add to Home screen”) |
+
+Detection is UA + `navigator.platform` + touch points (iPadOS 13+ masquerades as macOS Safari —
+`MacIntel` + `maxTouchPoints > 0` is the only reliable signal) + display-mode media query.
+Unit-pinned in `spa/src/lib/__tests__/platform.test.ts` with real-world UA strings.
+
+### Manual checks (Chrome DevTools device emulation)
+
+1. **iPhone**: DevTools → device toolbar → iPhone preset (sets iPhone UA). Reload, scroll to the
+   footer → “Install app” link → dialog shows the three Share-sheet steps. Toggling an alarm while
+   in the tab opens the dialog instead of failing silently.
+2. **iPadOS in desktop mode**: iPad preset with “Request desktop site” — UA becomes macOS-like;
+   detection still says iOS thanks to touch points. (DevTools iPad preset sets touch emulation.)
+3. **Android Chrome**: Pixel preset → footer link → dialog with the address-bar/menu instructions;
+   with enough engagement `beforeinstallprompt` fires and the dialog shows a working Install button.
+4. **Desktop Safari/Firefox**: no UA override needed — use the real browser; footer link must be
+   absent and the alarm toggle must explain why alarms can’t run there.
+5. **Standalone**: after actually installing (or `chrome://` → the app window), the footer link
+   disappears and alarms work normally.
+
+Component behaviour (dialog content per platform, Escape/overlay close, “Don’t show this again”)
+is covered by `spa/src/ui/__tests__/InstallDialog.test.tsx` and `Footer.test.tsx`.
+
+---
+
 ## News freshness & auto-open (dev server)
 
 Fresh club news and lesson invitations open the app directly on the News tab — once

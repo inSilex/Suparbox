@@ -18,6 +18,8 @@ import { useAppError, ErrorProvider, createErrorHandler } from './AppErrorDispla
 import { useToast } from './Toasts'
 import { Footer } from './Footer'
 import { setupAlarm, deleteAlarm } from '../hooks/useAlarms'
+import { detectPlatform, alarmBlockerFor } from '../lib/platform'
+import { InstallDialog } from './InstallDialog'
 import { deleteAutoSignupLesson, getAlarmUuid, deleteAlarmUuid, saveAlarmUuid, saveAutoSignupLesson, getAutoSignupAttempts, getAutoSignupLessons, getDb, type AutoSignupEntry, type AutoSignupAttempt } from '../services/syncStorage'
 import { AutoSignupResultModal } from './AutoSignupResultModal'
 import { getFilterLocationId, saveFilterLocationId } from './storage'
@@ -25,15 +27,28 @@ import { getFilterLocationId, saveFilterLocationId } from './storage'
 function useInstallPrompt() {
   const [prompt, setPrompt] = useState<BeforeInstallPromptEvent | null>(null)
   const [dismissed, setDismissed] = useState(false)
+  const [installed, setInstalled] = useState(false)
   const [showInstalledMessage, setShowInstalledMessage] = useState(false)
+  const platform = useMemo(() => detectPlatform(), [])
 
   useEffect(() => {
     const handler = (e: BeforeInstallPromptEvent) => {
       e.preventDefault()
       setPrompt(e)
     }
+    // Chromium fires beforeinstallprompt once the site is installable; we keep
+    // the event and offer our own button. Other browsers never fire it — the
+    // install dialog explains their manual path instead.
     window.addEventListener('beforeinstallprompt', handler as EventListener)
-    return () => window.removeEventListener('beforeinstallprompt', handler as EventListener)
+    const onInstalled = () => {
+      setInstalled(true)
+      setPrompt(null)
+    }
+    window.addEventListener('appinstalled', onInstalled)
+    return () => {
+      window.removeEventListener('beforeinstallprompt', handler as EventListener)
+      window.removeEventListener('appinstalled', onInstalled)
+    }
   }, [])
 
   useEffect(() => {
@@ -63,7 +78,15 @@ function useInstallPrompt() {
     setShowInstalledMessage(false)
   }
 
-  return { prompt, dismissed, install, dismiss, showInstalledMessage, closeInstalledMessage }
+  // Platforms with an install path: iOS (share-sheet instructions — the only
+  // way lesson alarms can work there at all), Chromium (native prompt or menu),
+  // Firefox Android (manual add). Desktop Safari/Firefox receive push in the
+  // tab without installing, so there's no entry point for them.
+  const canOfferInstall =
+    !platform.isStandalone && !installed && !dismissed &&
+    (platform.isIOS || platform.isChromium || platform.isFirefoxAndroid)
+
+  return { prompt, dismissed, installed, install, dismiss, showInstalledMessage, closeInstalledMessage, platform, canOfferInstall }
 }
 
 
@@ -95,6 +118,7 @@ function AppInner() {
   const [syncCompleteAt, setSyncCompleteAt] = useState<number | null>(null)
   const [scheduleKey, setScheduleKey] = useState(0)
   const [autoSignupLessons, setAutoSignupLessons] = useState<Map<number, AutoSignupEntry>>(new Map())
+  const [installDialogOpen, setInstallDialogOpen] = useState(false)
   const [pendingAutoSignupAttempts, setPendingAutoSignupAttempts] = useState<AutoSignupAttempt[]>([])
   const [availableLocations, setAvailableLocations] = useState<[number, string][]>([])
   const [filterLocationId, setFilterLocationId] = useState<number | null>(() => getFilterLocationId())
@@ -223,32 +247,57 @@ function AppInner() {
         return next
       })
     } else {
+      // Platform gate: iOS only delivers web push from an installed home-screen
+      // web app (16.4+), and in-app webviews / ancient browsers may lack
+      // PushManager entirely. Guide the user instead of failing silently.
+      const registration = typeof navigator !== 'undefined' && 'serviceWorker' in navigator
+        ? (window.__swRegistration ?? await navigator.serviceWorker.getRegistration())
+        : undefined
+      const blocker = alarmBlockerFor(install.platform, !!registration?.pushManager)
+      if (blocker) {
+        if (blocker === 'ios-not-installed') {
+          setInstallDialogOpen(true)
+        } else if (blocker === 'ios-old-version') {
+          showToast('error', 'Lesson alarms need iOS 16.4 or newer.', 'Update iOS to enable them.')
+        } else if (install.platform.isInAppBrowser) {
+          showToast('error', 'Open Suparbox in Safari to use lesson alarms.')
+        } else {
+          showToast('error', 'This browser can’t run lesson alarms.', 'Try Chrome, Edge, or Firefox instead.')
+        }
+        return
+      }
+
       if (typeof Notification !== 'undefined' && Notification.permission !== 'granted') {
         const permission = await Notification.requestPermission()
         if (permission !== 'granted') {
-          console.warn('[App] Push notification permission denied, cannot set up alarm')
+          showToast('error', 'Notifications are blocked.', 'Allow notifications for this site in your browser settings, then try again.')
           return
         }
       }
 
-      const subscription = await (window as any).__swRegistration!.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: import.meta.env.VITE_VAPID_PUBLIC_KEY || null
-      });
-      console.log("subscription: ", subscription)
+      try {
+        const subscription = await registration!.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: import.meta.env.VITE_VAPID_PUBLIC_KEY || null
+        });
+        console.log("subscription: ", subscription)
 
-      if (profile?.id && selectedMembershipId) {
-        const result = await setupAlarm(lesson, selectedMembershipId, subscription as any).catch(() => ({ success: false } as const))
-        if (!result.success || !result.uuid) {
-          const entry: AutoSignupEntry = { lesson, membership_id: selectedMembershipId, alarm_time: '' }
-          setAutoSignupLessons(prev => new Map([...prev, [lesson.id, entry]]))
-          await saveAutoSignupLesson(entry)
-        } else {
-          saveAlarmUuid(lesson.id, result.uuid)
-          const entry: AutoSignupEntry = { lesson, membership_id: selectedMembershipId, alarm_time: result.alarm_time! }
-          setAutoSignupLessons(prev => new Map([...prev, [lesson.id, entry]]))
-          await saveAutoSignupLesson(entry)
+        if (profile?.id && selectedMembershipId) {
+          const result = await setupAlarm(lesson, selectedMembershipId, subscription as any).catch(() => ({ success: false } as const))
+          if (!result.success || !result.uuid) {
+            const entry: AutoSignupEntry = { lesson, membership_id: selectedMembershipId, alarm_time: '' }
+            setAutoSignupLessons(prev => new Map([...prev, [lesson.id, entry]]))
+            await saveAutoSignupLesson(entry)
+          } else {
+            saveAlarmUuid(lesson.id, result.uuid)
+            const entry: AutoSignupEntry = { lesson, membership_id: selectedMembershipId, alarm_time: result.alarm_time! }
+            setAutoSignupLessons(prev => new Map([...prev, [lesson.id, entry]]))
+            await saveAutoSignupLesson(entry)
+          }
         }
+      } catch (err) {
+        console.error('[App] failed to set up alarm:', err)
+        showToast('error', 'Couldn’t turn on the alarm.', err instanceof Error ? err.message : undefined)
       }
     }
   }
@@ -508,6 +557,17 @@ function AppInner() {
   }, [client, showToast])
 
   const install = useInstallPrompt()
+  const installFooterProps = { canOfferInstall: install.canOfferInstall, onOpenDialog: () => setInstallDialogOpen(true) }
+  const installDialog = (
+    <InstallDialog
+      open={installDialogOpen}
+      onClose={() => setInstallDialogOpen(false)}
+      onDismiss={install.dismiss}
+      promptAvailable={!!install.prompt}
+      onInstall={install.install}
+      platform={install.platform}
+    />
+  )
 
   if (booting || retrying) {
     return (<div className={layoutStyles.app}><LoadingOverlay message={startupError ?? undefined} progress={loadingProgress} label={loadingStepLabel} /></div>)
@@ -527,8 +587,9 @@ function AppInner() {
               await client.loginMfa(input)
               await refreshShellData()
             }}
-            install={install}
+            install={installFooterProps}
           />
+          {installDialog}
         </>
       </div>
     )
@@ -654,7 +715,8 @@ function AppInner() {
             />
           </div>
 
-          <Footer install={install} />
+          <Footer install={installFooterProps} />
+          {installDialog}
 
           {install.showInstalledMessage && (
             <div style={{ position: 'fixed', top: 0, left: 0, right: 0, background: '#1a1a2e', borderBottom: '1px solid var(--border)', padding: '12px 24px', color: 'var(--text-h)', fontSize: 14, zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
