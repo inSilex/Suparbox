@@ -82,6 +82,15 @@
   height: 7px;
   border-radius: 50%;
   flex-shrink: 0;
+  /* Optical correction: system fonts (e.g. Segoe UI on Windows) leave a
+     larger empty gap above capitals than below the baseline, so the visual
+     centre of a descender-free label sits slightly below the line-box
+     centre where flex places the dot. Nudging the dot down ~0.06em puts
+     it on the eye's centre line. On fonts already optically centred
+     (SF Pro, Noto) the residual flips to the same sub-pixel magnitude —
+     inherent to optical-vs-geometric centering, not a layout bug. */
+  position: relative;
+  top: 0.06em;
 }
 
 .serviceStatusLabel {
