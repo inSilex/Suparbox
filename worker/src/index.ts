@@ -1,4 +1,5 @@
 import {buildPushHTTPRequest} from "@pushforge/builder";
+import type { PushSubscription } from "@pushforge/builder";
 import type { AlarmRequest } from "@shared/alarm";
 
 const ALARM_INTERVAL_MINUTES = 15;
@@ -17,6 +18,124 @@ function addCors(response: Response): Response {
 }
 
 const MAX_ALARM_HOURS = 14 * 24 // 14 days in hours
+
+const PUSH_TTL = 23 * 60 * 60 // seconds; pushforge caps at 24h
+
+type AlarmRow = { id: number; alarm_time: string; subscription_json: string }
+
+/**
+ * Mirror of @pushforge/builder's internal validatePrivateJWK, run ONCE per
+ * tick outside the row loop. A misconfigured VAPID key fails *every* row, and
+ * per-row classification would then delete every pending alarm as "permanent"
+ * poison — so a bad key must fail the whole tick loudly instead, deleting
+ * nothing.
+ */
+function validatePrivateJWKConfig(raw: string): void {
+	let jwk: Record<string, unknown>
+	try {
+		jwk = JSON.parse(raw) as Record<string, unknown>
+	} catch {
+		throw new Error('PUSH_PRIVATE_JWK is not valid JSON — fix the worker secret/vars')
+	}
+	if (jwk?.kty !== 'EC') throw new Error("PUSH_PRIVATE_JWK is misconfigured: 'kty' must be 'EC'")
+	if (jwk?.crv !== 'P-256') throw new Error("PUSH_PRIVATE_JWK is misconfigured: 'crv' must be 'P-256'")
+	for (const coord of ['x', 'y', 'd']) {
+		if (typeof jwk[coord] !== 'string' || !jwk[coord]) {
+			throw new Error(`PUSH_PRIVATE_JWK is misconfigured: missing or invalid '${coord}'`)
+		}
+	}
+}
+
+async function deleteAlarmRow(env: Env, id: number): Promise<void> {
+	await env.suparbox_alarms.prepare("DELETE FROM pending_alarms WHERE id = ?").bind(id).run()
+}
+
+/** Error bodies are not guaranteed to be JSON (empty, or HTML from a proxy);
+ *  response.json() on those throws — which is exactly what used to poison the
+ *  cron queue. Read as text and truncate instead. */
+async function safeResponseDetail(response: Response): Promise<string> {
+	try {
+		const text = (await response.text()).slice(0, 300)
+		return text ? ` — ${text}` : ''
+	} catch {
+		return ''
+	}
+}
+
+/**
+ * Delivers one alarm row. Failures are classified so a single bad subscription
+ * can neither abort the tick nor block the rows behind it:
+ *  - permanent (unparseable data, invalid endpoint/keys, 404/410 dead
+ *    subscription) → row deleted; it could never succeed
+ *  - transient (network rejection, 429/5xx) → row kept for the next tick
+ */
+async function processAlarmRow(row: AlarmRow, env: Env): Promise<void> {
+	const id = row.id
+	console.log(`Alarm triggered: ${row.alarm_time} (id=${id})`)
+
+	let subscription: PushSubscription
+	try {
+		subscription = JSON.parse(row.subscription_json)
+	} catch {
+		console.error(`Alarm id=${id}: subscription_json is not valid JSON — deleting row (it could never be delivered).`)
+		await deleteAlarmRow(env, id)
+		return
+	}
+
+	let endpoint: string
+	let headers: Record<string, string> | Headers
+	let body: ArrayBuffer
+	try {
+		const built = await buildPushHTTPRequest({
+			privateJWK: env.PUSH_PRIVATE_JWK,
+			subscription,
+			message: {
+				// Intentionally empty: the push is a wake-up signal — the SW reads
+				// the booking data from its own IDB state.
+				payload: {},
+				adminContact: `mailto:${env.PUSH_CONTACT_EMAIL}`,
+				options: { ttl: PUSH_TTL },
+			},
+		})
+		endpoint = built.endpoint
+		headers = built.headers
+		body = built.body
+	} catch (err) {
+		// Deterministic failure (invalid endpoint, malformed keys, bad JWK shape
+		// that slipped past the tick-level check) — retrying can never help.
+		console.error(`Alarm id=${id}: cannot build push request (${err instanceof Error ? err.message : String(err)}) — deleting row.`)
+		await deleteAlarmRow(env, id)
+		return
+	}
+
+	let response: Response
+	try {
+		response = await fetch(endpoint, { method: 'POST', headers, body })
+	} catch (err) {
+		// Network-level failure (DNS, connection, TLS, push-service outage):
+		// transient — keep the row; the next tick retries it.
+		console.error(`Alarm id=${id}: push delivery failed (${err instanceof Error ? err.message : String(err)}) — keeping row for retry.`)
+		return
+	}
+
+	if (response.status === 201) {
+		console.log(`Alarm id=${id}: notification sent`)
+		await deleteAlarmRow(env, id)
+		return
+	}
+
+	if (response.status === 404 || response.status === 410) {
+		// Standard web-push semantics: the push service no longer knows this
+		// subscription (expired or rotated) — deleting the row is the cleanup.
+		console.error(`Alarm id=${id}: push service returned ${response.status} — subscription is dead; deleted row.`)
+		await deleteAlarmRow(env, id)
+		return
+	}
+
+	// Any other non-201 (429, 5xx, …): treat as transient — keep for retry.
+	const detail = await safeResponseDetail(response)
+	console.error(`Alarm id=${id}: push service returned ${response.status} ${response.statusText}${detail} — keeping row for retry.`)
+}
 
 export default {
 	async fetch(request: Request, env: Env) {
@@ -121,52 +240,25 @@ export default {
 	},
 
 	async scheduled(controller: ScheduledController, env: Env, ctx: ExecutionContext) {
+		// Fail the whole tick on a misconfigured VAPID key — before any row is
+		// touched (see validatePrivateJWKConfig).
+		validatePrivateJWKConfig(env.PUSH_PRIVATE_JWK)
+
 		const now = new Date().toISOString()
 
 		const result = await env.suparbox_alarms.prepare(
 			"SELECT * FROM pending_alarms WHERE alarm_time <= ? ORDER BY alarm_time ASC"
 		).bind(now).all()
 
-		if (result?.results) {
-			for (const row of result.results as Array<{ id: number; alarm_time: string, subscription_json: string }>) {
-				const id = row.id
-				const subscription = JSON.parse(row.subscription_json)
-				const privateJWK = JSON.parse(env.PUSH_PRIVATE_JWK)
-				const PUSH_TTL = 23 * 60 * 60
-
-				console.log(`Alarm triggered: ${row.alarm_time} (id=${id})`)
-
-				const { endpoint, headers, body } = await buildPushHTTPRequest({
-					privateJWK,
-					subscription,
-					message: {
-						payload: {
-						},
-						adminContact: `mailto:${env.PUSH_CONTACT_EMAIL}`,
-						options: {
-							ttl: PUSH_TTL
-						}
-					}
-				});
-
-				const response = await fetch(endpoint, {
-					method: "POST",
-					headers,
-					body
-				});
-
-				if (response.status === 201) {
-					console.log("Notification sent");
-				}
-				else {
-					console.log("Failure in pushing a message: ", response)
-					console.log(await response.json())
-				}
-
-
-				await env.suparbox_alarms.prepare(
-					"DELETE FROM pending_alarms WHERE id = ?"
-				).bind(id).run()
+		for (const row of (result?.results ?? []) as AlarmRow[]) {
+			// Per-row isolation: one bad subscription must never abort the tick
+			// or block the rows behind it (head-of-line blocking). processAlarmRow
+			// classifies every expected failure; only surprises (e.g. D1 errors)
+			// land in this catch.
+			try {
+				await processAlarmRow(row, env)
+			} catch (err) {
+				console.error(`Alarm id=${row.id}: unexpected error: ${err instanceof Error ? err.message : String(err)}`)
 			}
 		}
 	},

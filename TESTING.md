@@ -241,12 +241,30 @@ request — VAPID header + base64 body — and replies 201 like a push service;
 GET inspects, DELETE clears) for harnesses that act as a push service
 themselves.
 
-### Known issue
+### Cron failure handling
 
-A per-alarm exception in the worker's cron loop (e.g. an invalid subscription
-endpoint) aborts the whole run **and the failing row is never deleted** — one
-poisoned subscription blocks every later alarm forever. Candidate fix: per-row
-try/catch + delete-or-quarantine on failure.
+The worker's cron isolates failures **per row** — one bad subscription can
+neither abort the tick nor block the rows behind it (head-of-line blocking).
+Each outcome is logged with its alarm id:
+
+- **permanent → row deleted** (it could never succeed): unparseable
+  `subscription_json`, push-build failures (invalid endpoint, malformed keys),
+  and `404`/`410` from the push service — standard web-push semantics for an
+  expired or rotated subscription.
+- **transient → row kept** for the next tick: network-level fetch rejections
+  (DNS, connection, TLS, push-service outage) and any other non-201 (`429`,
+  `5xx`…). Error bodies are read as *text* — `response.json()` on a non-JSON
+  body (empty, or HTML from a proxy) used to throw and poison the queue.
+- **misconfigured `PUSH_PRIVATE_JWK`** fails the whole tick *before* any row is
+  touched, with a clear error — per-row classification would otherwise delete
+  every pending alarm one by one.
+
+Verified locally by seeding each failure shape (crafted rows via
+`wrangler d1 execute suparbox_alarms --local --command "INSERT INTO
+pending_alarms …"`, then `curl /__scheduled`): mixed batches process
+independently, a DNS-failing row at the head of the queue no longer blocks the
+row behind it, and a bad VAPID key leaves every row intact (delivered again
+once the key is restored).
 
 ---
 
