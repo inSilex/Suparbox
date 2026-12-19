@@ -4,6 +4,32 @@ import userEvent from '@testing-library/user-event'
 import { NewsPage } from '../NewsPage'
 import * as fx from '../../test/fixtures'
 import type { ArboxBoxMessage, ArboxScheduleInvitation } from '../../api/types'
+import type { ArboxFeedFriendRequest } from '../../api/arbox'
+
+// Trimmed from the 2026-11-29 HAR: a pending friendRequest feed card.
+function friendRequest(over: Record<string, unknown> = {}): ArboxFeedFriendRequest {
+  return {
+    id: 31107208,
+    users_id: 42,
+    friend_connection_id: 330869,
+    schedule_id: null,
+    action: 'friendRequest',
+    cardAction: 'friendRequest',
+    swipeable: true,
+    created_at: '2026-11-22T15:20:01.000000Z',
+    friend_connection: {
+      id: 330869,
+      users_id: 77,
+      friend_users_id: 42,
+      status: 0,
+      user: {
+        id: 77, first_name: 'Ori', last_name: 'Levi', full_name: 'Ori Levi',
+        full_name_shorten: 'Ori L.', image: null, is_user: true,
+      },
+    },
+    ...over,
+  } as ArboxFeedFriendRequest
+}
 
 function newsItem(id: number, subject = `News ${id}`): ArboxBoxMessage {
   return {
@@ -138,5 +164,48 @@ describe('NewsPage — visibility states', () => {
     const sched = fx.full({ id: 8006, user_in_standby: 6008006 })
     renderNews({ invitations: [invitation(16, sched)] })
     expect(screen.getByRole('button', { name: 'Pending' })).toBeInTheDocument()
+  })
+})
+
+describe('NewsPage — friend requests', () => {
+  it('renders an incoming friend request with the display name', () => {
+    renderNews({ friendRequests: [friendRequest()] })
+    expect(screen.getByText('Ori L.')).toBeInTheDocument()
+    expect(screen.getByText(/sent you a friend request/)).toBeInTheDocument()
+  })
+
+  it('shows initials when the requester has no image', () => {
+    renderNews({ friendRequests: [friendRequest()] })
+    expect(screen.getByText('OL')).toBeInTheDocument()
+  })
+
+  it('accept and dismiss fire the handlers with the request', async () => {
+    const onAcceptFriendRequest = vi.fn()
+    const onDismissFriendRequest = vi.fn()
+    const req = friendRequest()
+    renderNews({ friendRequests: [req], onAcceptFriendRequest, onDismissFriendRequest })
+    await userEvent.click(screen.getByRole('button', { name: 'Accept' }))
+    expect(onAcceptFriendRequest).toHaveBeenCalledWith(req)
+    await userEvent.click(screen.getByRole('button', { name: 'Dismiss friend request' }))
+    expect(onDismissFriendRequest).toHaveBeenCalledWith(req)
+  })
+
+  it('busy friend request disables its action buttons', () => {
+    renderNews({ friendRequests: [friendRequest()], friendRequestBusy: new Set([31107208]) })
+    expect(screen.getByRole('button', { name: 'Accept' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Dismiss friend request' })).toBeDisabled()
+  })
+
+  it('marks a fresh friend request with the fresh class', () => {
+    renderNews({ friendRequests: [friendRequest()], freshFriendRequestIds: [31107208] })
+    const card = screen.getByText(/sent you a friend request/).closest("[class*='bookingCard']")
+    expect(card?.className).toMatch(/feedItemFresh/)
+  })
+
+  it('renders friend requests alongside legacy news', () => {
+    renderNews({ messages: [newsItem(1, 'Pool closed Friday')], friendRequests: [friendRequest()] })
+    expect(screen.getByText(/Pool closed Friday/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Accept' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Dismiss news' })).toBeInTheDocument()
   })
 })

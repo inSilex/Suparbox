@@ -32,6 +32,9 @@ const FRIENDS = [
   { id: 78, first_name: 'Tamar', last_name: 'Avrahami', full_name: 'Tamar Avrahami', full_name_shorten: 'Tamar A.', last_name_shorten: 'Avrahami', image: null, is_user: true, users_boxes_active: [{ box_fk: 1, box: { id: 1, name: 'Suparbox' } }] },
 ]
 
+// Not friends yet — sender of the mock's incoming friend-request feed card.
+const PENDING_REQUEST_USER = { id: 79, first_name: 'Dana', last_name: 'Kochavi', full_name: 'Dana Kochavi', full_name_shorten: 'Dana K.', last_name_shorten: 'Kochavi', image: null, is_user: true }
+
 const SELF_USER = {
   id: 42,
   email: 'demo@suparbox.mock',
@@ -448,6 +451,39 @@ export function buildFeed(lessons) {
     })
   }
 
+  // Sectioned cards, as the real API returns them (HAR 2026-11-29 / 2026-12-13).
+  const notificationsItems = [
+    {
+      id: 302,
+      users_id: SELF_USER.id,
+      friend_connection_id: 9003,
+      schedule_id: null,
+      action: 'friendRequest',
+      cardAction: 'friendRequest',
+      swipeable: true,
+      created_at: new Date(now.getTime() - 0.2 * dayMs).toISOString(),
+      friend_connection: {
+        id: 9003,
+        users_id: PENDING_REQUEST_USER.id,
+        friend_users_id: SELF_USER.id,
+        status: 0,
+        user: PENDING_REQUEST_USER,
+      },
+    },
+    // Optimistic guess (unconfirmed): real club news may arrive as feed
+    // section items with action 'boxMessage' — the real API no longer returns
+    // the legacy flat boxMessage array above at all.
+    {
+      id: 104,
+      users_id: SELF_USER.id,
+      action: 'boxMessage',
+      created_at: new Date(now.getTime() - 2 * dayMs).toISOString(),
+      subject: 'New spin bikes arrived',
+      message: 'Five new spin bikes have been added at the North branch. Book your spot early!',
+      box: { id: 2, name: 'Suparbox North', cloudinary_image: null },
+    },
+  ]
+
   return {
     boxMessage,
     friendRequestAccepted: [],
@@ -456,6 +492,7 @@ export function buildFeed(lessons) {
     standbyEntranceApproval: [],
     hokRefusal: [],
     topPriority: { items: topPriorityItems },
+    notifications: { settings: { dots: false, cardType: 'single' }, items: notificationsItems },
   }
 }
 

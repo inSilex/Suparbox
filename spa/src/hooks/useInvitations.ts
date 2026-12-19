@@ -1,5 +1,6 @@
 import { useState, useCallback } from 'react'
 import type { ArboxClient, ArboxScheduleInvitation } from '../api/arbox'
+import { parseArboxApiError } from '../api/errors'
 
 export function useInvitations(client: ArboxClient | null, membershipUserId: number | null, onError?: (msg: string) => void) {
   const [scheduleInvitations, setScheduleInvitations] = useState<ArboxScheduleInvitation[]>([])
@@ -22,17 +23,7 @@ export function useInvitations(client: ArboxClient | null, membershipUserId: num
   }, [])
 
   function parseError(e: unknown): string {
-    const err = e as Partial<{ message: string; status: number; bodyText: string }> & { message?: string }
-    if (err?.status === 401 || err?.status === 403) return 'Authentication expired. Please log in again.'
-    if (err?.status === 429) return 'Too many requests. Please wait a moment and try again.'
-    if (err?.bodyText && err.status !== undefined) {
-      try {
-        const body = JSON.parse(err.bodyText)
-        const msg = body?.error?.messageToUser || body?.message || body?.error?.message
-        return Array.isArray(msg) ? (msg[0]?.message || msg[0]) : (msg || err.message || 'Failed to accept invitation.')
-      } catch { /* ignore */ }
-    }
-    return err?.message || 'Failed to accept invitation.'
+    return parseArboxApiError(e, 'Failed to accept invitation.')
   }
 
   const onAcceptInvite = useCallback(async (inv: ArboxScheduleInvitation) => {
@@ -71,7 +62,9 @@ export function useInvitations(client: ArboxClient | null, membershipUserId: num
     if (!client) return
     markInviteBusy(inv.id)
     try {
-      await client.dismissFeedItem({ id: inv.id })
+      // The reference app appends the card's action when dismissing
+      // lesson invitations (HAR 2026-12-13); match it.
+      await client.dismissFeedItem({ id: inv.id, action: 'scheduleInvitation' })
       setScheduleInvitations(prev => prev.filter(i => i.id !== inv.id))
     } catch (e) {
       onError?.(parseError(e))

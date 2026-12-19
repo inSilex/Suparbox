@@ -2,6 +2,7 @@
 // Component state-matrix tests live in src/ui/__tests__ (stub client).
 import { describe, it, expect, beforeEach } from 'vitest'
 import { makeClient, resetMock, weekLessons, currentWeekRange, setBehavior, getBehaviors, isTrapLesson, MOCK_URL } from './helpers'
+import { extractFeedFriendRequests, extractFeedBoxMessages, friendRequestRequesterId } from '../api/feed'
 import type { ArboxLesson } from '../api/types'
 
 beforeEach(resetMock)
@@ -144,6 +145,61 @@ describe('feed, memberships and misc endpoints', () => {
     const booked = lessons.find((l) => l.user_booked !== 0) ?? lessons[0]
     const res = await client.inviteFriend({ schedule_id: booked.id, friend_users_id: 77 })
     expect(res).toBeDefined()
+  })
+})
+
+describe('friend requests (feed notifications + friendConnection)', () => {
+  it('serves an incoming friend request in the feed notifications section', async () => {
+    const feed = await makeClient().feed()
+    const reqs = extractFeedFriendRequests(feed)
+    expect(reqs).toHaveLength(1)
+    expect(reqs[0].action).toBe('friendRequest')
+    expect(reqs[0].friend_connection?.status).toBe(0)
+    expect(friendRequestRequesterId(reqs[0], 42)).toBe(79)
+  })
+
+  it('approves a friend request and resolves the feed card', async () => {
+    const client = makeClient()
+    const req = extractFeedFriendRequests(await client.feed())[0]
+    const res = await client.friendConnectionAction({
+      id: friendRequestRequesterId(req, 42)!,
+      action: 'approveFriend',
+      profile: false,
+    })
+    expect(res.data?.our_relation?.status).toBe(1)
+    // The mock marks the embedded card approved, so the parser filters it out
+    // even if the card-delete call never happens.
+    expect(extractFeedFriendRequests(await client.feed())).toHaveLength(0)
+    // The new friend shows up in the profile's friend list.
+    const profile = await client.profile()
+    const rel = (profile.data?.friend_connection ?? []).find(
+      (fc) => fc.users_id === 79 || fc.friend_users_id === 79,
+    )
+    expect(rel?.status).toBe(1)
+  })
+
+  it('dismisses a friend request card — the official "decline"', async () => {
+    const client = makeClient()
+    const req = extractFeedFriendRequests(await client.feed())[0]
+    await client.dismissFeedItem({ id: req.id })
+    expect(extractFeedFriendRequests(await client.feed())).toHaveLength(0)
+    // There is no decline action: no relation is created server-side and the
+    // request stays pending for the requester.
+    const profile = await client.profile()
+    expect((profile.data?.friend_connection ?? []).some((fc) => fc.users_id === 79)).toBe(false)
+  })
+
+  it('rejects unsupported friendConnection actions', async () => {
+    await expect(
+      makeClient().friendConnectionAction({ id: 79, action: 'declineFriend', profile: false }),
+    ).rejects.toThrow()
+  })
+
+  it('merges the legacy boxMessage array with section boxMessage items (optimistic news guess)', async () => {
+    const feed = await makeClient().feed()
+    const msgs = extractFeedBoxMessages(feed)
+    expect(msgs.map((m) => m.id)).toContain(104) // the sectioned item
+    expect(msgs.length).toBe((feed.boxMessage ?? []).length + 1)
   })
 })
 

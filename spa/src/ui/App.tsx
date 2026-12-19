@@ -8,12 +8,13 @@ import { ConnectionsPage } from './ConnectionsPage'
 import { NewsPage } from './NewsPage'
 import { useAuth } from '../hooks/useAuth'
 import { useFeed } from '../hooks/useFeed'
+import { friendRequestDisplayName } from '../api/feed'
 import { useBookings } from '../hooks/useBookings'
 import { useSync } from '../hooks/useSync'
 import { useInvitations } from '../hooks/useInvitations'
 import { LoadingOverlay } from './LoadingOverlay'
 import { AppTabBar, type AppTab } from './AppTabBar'
-import type { ArboxLesson } from '../api/arbox'
+import type { ArboxLesson, ArboxFeedFriendRequest } from '../api/arbox'
 import { useAppError, ErrorProvider, createErrorHandler } from './AppErrorDisplay'
 import { useToast } from './Toasts'
 import { Footer } from './Footer'
@@ -300,7 +301,7 @@ function AppInner() {
   const autoSignupIds = useMemo(() => new Set(autoSignupLessons.keys()), [autoSignupLessons])
 
   // Initialize domain-specific hooks
-  const feed = useFeed(profile ? client : null)
+  const feed = useFeed(profile ? client : null, { onError: showError, currentUserId: profile?.id })
   const bookings = useBookings(profile ? client : null)
   const sync = useSync()
   const invitations = useInvitations(profile ? client : null, selectedMembershipId, showError)
@@ -311,6 +312,19 @@ function AppInner() {
     }
   }, [feed.scheduleInvitations])
 
+  // Friend request actions (News tab). useFeed performs the reference-app
+  // sequence (approve → delete card); on success refresh the shell data — the
+  // reference app refetches the profile right after approving — so the new
+  // friend shows up in avatar highlighting immediately, plus a confirmation
+  // toast.
+  const handleAcceptFriendRequest = useCallback(async (req: ArboxFeedFriendRequest) => {
+    const ok = await feed.onAcceptFriendRequest?.(req)
+    if (ok) {
+      showToast('success', `You're now friends with ${friendRequestDisplayName(req)}`)
+      refreshShellData().catch(() => { /* friends list refreshes on next launch */ })
+    }
+  }, [feed, showToast, refreshShellData])
+
   // When the feed brings genuinely new content — unseen club news or a friend
   // request we haven't surfaced yet — open the app directly on the News tab.
   // One-shot per session: if the user switches away afterwards, don't yank
@@ -319,11 +333,11 @@ function AppInner() {
   const newsAutoOpenedRef = useRef(false)
   useEffect(() => {
     if (newsAutoOpenedRef.current) return
-    if (feed.freshNewsIds.length > 0 || feed.freshInviteIds.length > 0) {
+    if (feed.freshNewsIds.length > 0 || feed.freshInviteIds.length > 0 || (feed.freshFriendRequestIds?.length ?? 0) > 0) {
       newsAutoOpenedRef.current = true
       setActiveTab('news')
     }
-  }, [feed.freshNewsIds, feed.freshInviteIds])
+  }, [feed.freshNewsIds, feed.freshInviteIds, feed.freshFriendRequestIds])
 
   // Refs to avoid stale closures
   const boxesIdRef = useRef(boxesId)
@@ -700,6 +714,11 @@ function AppInner() {
               inviteBusy={invitations.inviteBusy}
               friends={profile?.friend_connection ?? undefined}
               currentUserId={profile?.id}
+              friendRequests={feed.friendRequests ?? []}
+              friendRequestBusy={feed.friendRequestBusy}
+              freshFriendRequestIds={feed.freshFriendRequestIds ?? []}
+              onAcceptFriendRequest={handleAcceptFriendRequest}
+              onDismissFriendRequest={feed.onDismissFriendRequest}
             />
           </div>
 

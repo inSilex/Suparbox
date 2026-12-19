@@ -248,8 +248,61 @@ const routes = [
       topPriority: {
         items: (feed.topPriority?.items ?? []).filter((m) => m.id !== id),
       },
+      notifications: {
+        ...(feed.notifications ?? {}),
+        items: (feed.notifications?.items ?? []).filter((m) => m.id !== id),
+      },
     }
     return sendJson(res, 200, 1)
+  }],
+
+  // Friend connection actions (HAR 2026-11-29/2026-12-13): approving sends
+  // {"id": <requester user id>, "action": "approveFriend", "profile": false}.
+  // There is no decline action in the real API — declining is deleting the
+  // feed card (DELETE /user/feed above).
+  ['POST', /^\/api\/v2\/friendConnection$/, (req, res, { body }) => {
+    const userId = body?.id
+    if (userId == null || body?.action !== 'approveFriend') {
+      return sendJson(res, 400, { error: { messageToUser: 'Unsupported friend connection action.' } })
+    }
+    const relations = profile.friend_connection ?? []
+    let relation = relations.find((r) =>
+      (r.users_id === userId && r.friend_users_id === profile.id) ||
+      (r.friend_users_id === userId && r.users_id === profile.id))
+    const nowIso = new Date().toISOString()
+    if (relation) {
+      const updated = { ...relation, status: 1, updated_at: nowIso }
+      relation = updated
+      profile.friend_connection = relations.map((r) => (r.id === updated.id ? updated : r))
+    } else {
+      relation = {
+        id: 9000 + relations.length + 1,
+        users_id: userId,
+        friend_users_id: profile.id,
+        status: 1,
+        created_at: nowIso,
+        updated_at: nowIso,
+        deleted_at: null,
+        my_request: false,
+      }
+      profile.friend_connection = [...relations, relation]
+    }
+    // The real API keeps the feed card until it's deleted; mark its embedded
+    // relation approved so clients that refetch without deleting see it as
+    // resolved (our parser filters status !== 0).
+    if (feed.notifications?.items) {
+      feed = {
+        ...feed,
+        notifications: {
+          ...feed.notifications,
+          items: feed.notifications.items.map((item) =>
+            item.action === 'friendRequest' && item.friend_connection?.users_id === userId
+              ? { ...item, friend_connection: { ...item.friend_connection, status: 1 } }
+              : item),
+        },
+      }
+    }
+    return sendJson(res, 200, { data: { id: userId, our_relation: relation, is_user: true } })
   }],
 
   // --- boxes / memberships ---

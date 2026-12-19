@@ -15,6 +15,7 @@ import type {
     ArboxBoxMessage,
     ArboxScheduleInvitation,
     ArboxFeedResponse,
+    ArboxFeedFriendRequest,
     ArboxApiError
 } from './types'
 
@@ -35,6 +36,7 @@ export type {
     ArboxBoxMessage,
     ArboxScheduleInvitation,
     ArboxFeedResponse,
+    ArboxFeedFriendRequest,
     ArboxApiError
 }
 
@@ -270,11 +272,27 @@ export function createArboxClient(cfg: ArboxClientConfig = {}) {
             })
         },
 
-        async dismissFeedItem(input: { id: number }) {
+        async dismissFeedItem(input: { id: number; action?: string }) {
+            // HAR: friend-request cards are deleted with {"id"} alone; the
+            // reference app appends "action": "scheduleInvitation" when
+            // dismissing lesson invitations. JSON.stringify drops the
+            // undefined action, so both shapes match the captures exactly.
             return requestJson<number>('/api/v2/user/feed', {
                 method: 'DELETE',
                 headers: { 'content-type': 'application/json' },
                 body: JSON.stringify(input),
+            })
+        },
+
+        async friendConnectionAction(input: { id: number; action: string; profile?: boolean }) {
+            // Verified against the HARs: approving from the feed sends
+            // {"id": <requester user id>, "action": "approveFriend",
+            // "profile": false}. The reference app uses profile: true only
+            // when approving from a profile page (different response shape).
+            return requestJson<{ data: { id?: number; our_relation?: { status?: number } } }>('/api/v2/friendConnection', {
+                method: 'POST',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify({ id: input.id, action: input.action, profile: input.profile ?? false }),
             })
         },
     }

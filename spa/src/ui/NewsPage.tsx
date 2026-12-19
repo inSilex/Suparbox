@@ -1,4 +1,5 @@
-import type { ArboxBoxMessage, ArboxScheduleInvitation, ArboxLesson, ArboxFriendConnection, ArboxScheduleUser } from '../api/arbox'
+import type { ArboxBoxMessage, ArboxScheduleInvitation, ArboxLesson, ArboxFriendConnection, ArboxScheduleUser, ArboxFeedFriendRequest } from '../api/arbox'
+import { friendRequestDisplayName } from '../api/feed'
 import { FriendAvatars } from './FriendAvatars'
 import componentStyles from '../styles/components.module.css'
 import bookingsStyles from '../styles/bookings.module.css'
@@ -16,8 +17,19 @@ export function NewsPage(props: {
   inviteBusy: Set<number>
   friends?: ArboxFriendConnection[]
   currentUserId?: number
+  friendRequests?: ArboxFeedFriendRequest[]
+  friendRequestBusy?: Set<number>
+  freshFriendRequestIds?: number[]
+  onAcceptFriendRequest?: (req: ArboxFeedFriendRequest) => void
+  onDismissFriendRequest?: (req: ArboxFeedFriendRequest) => void
 }) {
-  const { messages, invitations, dismissedNewsIds, freshNewsIds, freshInviteIds, onDismissNews, onAcceptInvite, onJoinStandbyInvite, onDismissInvite, inviteBusy, friends = [], currentUserId } = props
+  const {
+    messages, invitations, dismissedNewsIds, freshNewsIds, freshInviteIds,
+    onDismissNews, onAcceptInvite, onJoinStandbyInvite, onDismissInvite, inviteBusy,
+    friends = [], currentUserId,
+    friendRequests = [], friendRequestBusy, freshFriendRequestIds = [],
+    onAcceptFriendRequest, onDismissFriendRequest,
+  } = props
 
   // News stays visible until the user explicitly dismisses it. `freshNewsIds` /
   // `freshInviteIds` only mark items that arrived since the last launch —
@@ -47,7 +59,7 @@ export function NewsPage(props: {
     return standbyCount > 0 ? `+${standbyCount} waiting` : null
   }
 
-  if (messages.length === 0 && invitations.length === 0) {
+  if (messages.length === 0 && invitations.length === 0 && friendRequests.length === 0) {
     return null
   }
 
@@ -120,6 +132,47 @@ export function NewsPage(props: {
               >
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
                 Dismiss
+              </button>
+            </div>
+          </div>
+        )
+      })}
+
+      {friendRequests.map(req => {
+        const user = req.friend_connection?.user
+        const name = friendRequestDisplayName(req)
+        const isBusy = friendRequestBusy?.has(req.id) ?? false
+        const isNew = freshFriendRequestIds.includes(req.id)
+        return (
+          <div key={`friend-${req.id}`} className={`${bookingsStyles.bookingCard}${isNew ? ` ${bookingsStyles.feedItemFresh}` : ''}`}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flex: 1, minWidth: 0 }}>
+              {user?.image ? (
+                <img src={user.image} alt="" className={bookingsStyles.friendAvatarImg} />
+              ) : (
+                <div className={bookingsStyles.friendAvatarFallback}>
+                  {((user?.first_name?.[0] ?? '') + (user?.last_name?.[0] ?? '')) || '?'}
+                </div>
+              )}
+              <span style={{ flex: 1, color: 'var(--text-h)', fontSize: 14, minWidth: 0 }}>
+                <b>{name}</b> sent you a friend request
+              </span>
+            </div>
+            <div className={bookingsStyles.bookingActions}>
+              <button
+                className={`${componentStyles.btn} ${bookingsStyles.bookingActionBtn} ${componentStyles.btnInvite}`}
+                onClick={() => onAcceptFriendRequest?.(req)}
+                disabled={isBusy}
+              >
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><polyline points="6 12 10 16 18 8"/></svg>
+                Accept
+              </button>
+              <button
+                className={`${componentStyles.btn} ${bookingsStyles.bookingActionBtn} ${componentStyles.btnUnsubscribe}`}
+                onClick={() => onDismissFriendRequest?.(req)}
+                disabled={isBusy}
+                aria-label="Dismiss friend request"
+              >
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
               </button>
             </div>
           </div>

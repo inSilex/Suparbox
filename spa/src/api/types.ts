@@ -240,6 +240,45 @@ export type ArboxScheduleInvitation = {
     } | null
 }
 
+// The current (HAR 2026-11/12) feed format groups cards into sections of
+// `{settings, items[]}`. The legacy flat keys (boxMessage, scheduleInvitation,
+// …) are kept for older/mock responses.
+export type ArboxFeedSection<T = Record<string, unknown>> = {
+    settings?: { dots?: boolean; cardType?: string } | null
+    items?: T[] | null
+    [k: string]: unknown
+}
+
+// One feed card representing an incoming friend request: a `notifications`
+// section item with action === 'friendRequest' (HAR 2026-11-29 / 2026-12-13).
+// The embedded relation's `status` is 0 while pending, 1 once approved.
+export type ArboxFeedFriendRequest = {
+    id: number
+    users_id?: number
+    friend_connection_id?: number
+    schedule_id?: number | null
+    action?: string
+    cardAction?: string
+    swipeable?: boolean
+    created_at?: string
+    friend_connection?: {
+        id?: number
+        users_id?: number
+        friend_users_id?: number
+        status?: number
+        user?: {
+            id: number
+            first_name?: string
+            last_name?: string
+            full_name?: string
+            full_name_shorten?: string
+            last_name_shorten?: string
+            image?: string | null
+            is_user?: boolean
+        } | null
+    } | null
+}
+
 export type ArboxFeedResponse = {
     boxMessage?: ArboxBoxMessage[]
     topPriority?: {
@@ -254,6 +293,9 @@ export type ArboxFeedResponse = {
     scheduleInvitation?: ArboxScheduleInvitation[]
     standbyEntranceApproval?: unknown[]
     hokRefusal?: unknown[]
+    notifications?: ArboxFeedSection | null
+    bookings?: ArboxFeedSection | null
+    logbook?: ArboxFeedSection | null
     [k: string]: unknown
 }
 
