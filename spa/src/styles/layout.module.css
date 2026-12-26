@@ -163,12 +163,6 @@
   gap: 12px;
 }
 
-.messagesBadge {
-  font-size: 14px;
-  color: var(--text-h);
-  white-space: nowrap;
-}
-
 .messagesCount {
   font-weight: 700;
   color: var(--accent);

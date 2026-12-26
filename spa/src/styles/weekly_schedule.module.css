@@ -113,7 +113,8 @@
   border-style: dashed;
 }
 .lessonRowDisabled {
-  background: #191a1f;
+  /* Was a hardcoded #191a1f — a near-black row in light theme. */
+  background: var(--bg-muted);
 }
 
 .disabledBtn {
@@ -386,54 +387,6 @@
   border-color: var(--accent);
   background: color-mix(in srgb, var(--accent) 5%, transparent);
 }
-.selectedLessonInfo {
-  flex: 1;
-  display: flex;
-  gap: 16px;
-  align-items: center;
-  min-width: 0;
-}
-.selectedLessonTime {
-  font-weight: 700;
-  min-width: 60px;
-}
-.selectedLessonDetails {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-.selectedLessonInstructor {
-  font-size: 14px;
-  color: var(--text-h);
-  font-weight: 600;
-}
-.selectedLessonInstructorName {
-  font-size: 13px;
-  color: var(--text);
-}
-.selectedLessonBookings {
-  font-size: 12px;
-  color: var(--accent);
-}
-.selectedLessonWaitlist {
-  font-size: 11px;
-  color: var(--text);
-  opacity: 0.8;
-}
-
-.selectedLessonActions {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  align-items: center;
-  width: 82px;
-  min-width: 82px;
-  max-width: 82px;
-  justify-content: center;
-}
-
 .btnMobile {
   flex: 0 0 auto;
   padding: 8px 12px;
@@ -468,11 +421,6 @@
   color: #5c5d60;
 }
 
-.disabledTextStrong {
-  color: #858689;
-}
-
-.disabledText .disabledText,
-.disabledTextStrong .disabledText {
+.disabledText .disabledText {
   color: inherit;
 }

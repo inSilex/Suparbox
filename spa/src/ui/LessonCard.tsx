@@ -83,7 +83,7 @@ export function LessonCard(props: LessonCardProps) {
 
   return (
     <div className={`${rootClassName} ${onStandby ? weeklyScheduleStyles.lessonRowStandby : ''}`}>
-      <div className={`${weeklyScheduleStyles.lessonInfo} ${isRegistrationDisabled ? weeklyScheduleStyles.lessonInfoDisabled : ''}`}>
+      <div className={weeklyScheduleStyles.lessonInfo}>
         <div className={weeklyScheduleStyles.lessonTime} style={regStyle}>{lesson.time ? lesson.time.slice(0, 5) : '—'}</div>
         <div className={weeklyScheduleStyles.lessonClub} style={clubStyle}>{boxLabel}</div>
         <div className={weeklyScheduleStyles.lessonInstructorName} style={coachStyle}>{coachName}</div>

@@ -433,7 +433,7 @@ export function WeeklySchedulePage(props: {
                 })}
             </div >
           ) : (
-            <div className={`${componentStyles.muted} ${componentStyles.small}`}>No sessions found for this day.</div >
+            <div className={componentStyles.muted}>No sessions found for this day.</div >
           )}
         </div >
       </div >

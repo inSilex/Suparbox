@@ -1,5 +1,10 @@
+import { useState } from 'react'
 import tabBarStyles from '../styles/tabs.module.css'
 import type { ArboxLesson } from '../api/arbox'
+import {
+  applyThemeMode, cycleThemeMode, loadThemeMode, saveThemeMode, themeModeLabel,
+  type ThemeMode,
+} from '../lib/theme'
 
 export type AppTab = 'schedule' | 'bookings' | 'connections' | 'news'
 
@@ -13,6 +18,43 @@ interface AppTabBarProps {
   inviteCount?: number
 }
 
+/** Icon for the current theme mode: monitor = auto, sun = light, moon = dark. */
+function ThemeIcon({ mode }: { mode: ThemeMode }) {
+  const svgProps = {
+    width: 16, height: 16, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor',
+    strokeWidth: 2, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true,
+  }
+  if (mode === 'light') {
+    return (
+      <svg {...svgProps}>
+        <circle cx="12" cy="12" r="4" />
+        <line x1="12" y1="2" x2="12" y2="4" />
+        <line x1="12" y1="20" x2="12" y2="22" />
+        <line x1="4.93" y1="4.93" x2="6.34" y2="6.34" />
+        <line x1="17.66" y1="17.66" x2="19.07" y2="19.07" />
+        <line x1="2" y1="12" x2="4" y2="12" />
+        <line x1="20" y1="12" x2="22" y2="12" />
+        <line x1="4.93" y1="19.07" x2="6.34" y2="17.66" />
+        <line x1="17.66" y1="6.34" x2="19.07" y2="4.93" />
+      </svg>
+    )
+  }
+  if (mode === 'dark') {
+    return (
+      <svg {...svgProps}>
+        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z" />
+      </svg>
+    )
+  }
+  return (
+    <svg {...svgProps}>
+      <rect x="2" y="3" width="20" height="14" rx="2" />
+      <line x1="8" y1="21" x2="16" y2="21" />
+      <line x1="12" y1="17" x2="12" y2="21" />
+    </svg>
+  )
+}
+
 export function AppTabBar({ 
   activeTab, 
   setActiveTab, 
@@ -23,6 +65,16 @@ export function AppTabBar({
   inviteCount
 }: AppTabBarProps) {
   const showCheck = syncCompleteAt && (Date.now() - syncCompleteAt < 5000)
+
+  // Theme toggle: auto → light → dark → auto. 'auto' (the default) follows the
+  // OS preference; the choice persists and is applied before paint by index.html.
+  const [themeMode, setThemeMode] = useState<ThemeMode>(() => loadThemeMode())
+  const handleThemeToggle = () => {
+    const next = cycleThemeMode(themeMode)
+    setThemeMode(next)
+    saveThemeMode(next)
+    applyThemeMode(next)
+  }
 
   return (
     <div className={tabBarStyles.tabBar}>
@@ -101,6 +153,14 @@ export function AppTabBar({
               </div>
             </>
           )}
+          <button
+            className={tabBarStyles.themeToggleBtn}
+            onClick={handleThemeToggle}
+            aria-label={themeModeLabel(themeMode)}
+            title={themeModeLabel(themeMode)}
+          >
+            <ThemeIcon mode={themeMode} />
+          </button>
         </div>
       </div>
     </div>

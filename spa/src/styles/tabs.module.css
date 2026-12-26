@@ -66,6 +66,25 @@
   margin-left: auto;
 }
 
+/* Theme toggle (auto → light → dark), right end of the bar. */
+.themeToggleBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--text);
+  padding: 6px;
+  border-radius: 6px;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.themeToggleBtn:hover {
+  background: var(--social-bg);
+  color: var(--text-h);
+}
+
 .syncLabel {
   font-size: 13px;
   color: var(--text);

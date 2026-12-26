@@ -3,6 +3,12 @@
   --text-h: #08060d;
   --bg: #fff;
   --bg-card: rgba(170, 59, 255, 0.04);
+  /* Opaque dialog surface. Modals float over a dark overlay, so they need a
+     solid theme-aware background — the old near-transparent --bg-card tint
+     made dialog text unreadable in light theme. */
+  --bg-modal: #ffffff;
+  /* Recessed surface for disabled/muted rows (e.g. locked lessons). */
+  --bg-muted: rgba(0, 0, 0, 0.035);
   --border: #e5e4e7;
   --code-bg: #f4f3ec;
   --accent: #aa3bff;
@@ -17,6 +23,16 @@
   --social-bg: rgba(244, 243, 236, 0.5);
   --shadow:
     rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
+
+  /* Toast inverse-surface palette (Material 3 snackbar pattern): the toast
+     takes the opposite surface from the page — charcoal in light theme, light
+     in dark theme — so it stands out in any theme. Dark values live in the
+     dark blocks below. */
+  --toast-bg: #27272a;
+  --toast-color: #fafafa;
+  --toast-border: rgba(255, 255, 255, 0.12);
+  --toast-shadow:
+    rgba(0, 0, 0, 0.35) 0 12px 32px, rgba(0, 0, 0, 0.22) 0 2px 8px;
 
   --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
   --heading: system-ui, 'Segoe UI', Roboto, sans-serif;
@@ -36,12 +52,18 @@
   }
 }
 
+/* Dark theme. Applied when the OS prefers dark and the user hasn't forced
+   light mode, or when the user explicitly picked dark (the standalone block
+   below — the two must stay in sync). data-theme is set by the early script
+   in index.html and by src/lib/theme.ts. */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme='light']) {
     --text: #9ca3af;
     --text-h: #f3f4f6;
     --bg: #16171d;
     --bg-card: rgba(170, 59, 255, 0.08);
+    --bg-modal: #1e1f27;
+    --bg-muted: rgba(255, 255, 255, 0.05);
     --border: #2e303a;
     --code-bg: #1f2028;
     --accent: #c084fc;
@@ -53,11 +75,37 @@
     --social-bg: rgba(47, 48, 58, 0.5);
     --shadow:
       rgba(0, 0, 0, 0.4) 0 10px 15px -3px, rgba(0, 0, 0, 0.25) 0 4px 6px -2px;
+    --toast-bg: #f4f4f5;
+    --toast-color: #18181b;
+    --toast-border: rgba(0, 0, 0, 0.12);
+    --toast-shadow:
+      rgba(0, 0, 0, 0.6) 0 12px 32px, rgba(0, 0, 0, 0.45) 0 2px 8px;
   }
+}
 
-  #social .button-icon {
-    filter: invert(1) brightness(2);
-  }
+:root[data-theme='dark'] {
+  --text: #9ca3af;
+  --text-h: #f3f4f6;
+  --bg: #16171d;
+  --bg-card: rgba(170, 59, 255, 0.08);
+  --bg-modal: #1e1f27;
+  --bg-muted: rgba(255, 255, 255, 0.05);
+  --border: #2e303a;
+  --code-bg: #1f2028;
+  --accent: #c084fc;
+  --accent-bg: rgba(192, 132, 252, 0.15);
+  --accent-border: rgba(192, 132, 252, 0.5);
+  --fresh-blink-bg: rgba(251, 191, 36, 0.18);
+  --fresh-blink-ring: rgba(251, 191, 36, 0.4);
+  --fresh-border: rgba(251, 191, 36, 0.5);
+  --social-bg: rgba(47, 48, 58, 0.5);
+  --shadow:
+    rgba(0, 0, 0, 0.4) 0 10px 15px -3px, rgba(0, 0, 0, 0.25) 0 4px 6px -2px;
+  --toast-bg: #f4f4f5;
+  --toast-color: #18181b;
+  --toast-border: rgba(0, 0, 0, 0.12);
+  --toast-shadow:
+    rgba(0, 0, 0, 0.6) 0 12px 32px, rgba(0, 0, 0, 0.45) 0 2px 8px;
 }
 
 body {

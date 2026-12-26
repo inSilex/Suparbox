@@ -32,7 +32,7 @@ export function ConnectionsPage(props: {
   } = props
 
   return (
-    <div className={`${layoutStyles.page} ${connectionsStyles.connectionsPage}`}>
+    <div className={layoutStyles.page}>
       <div className={connectionsStyles.connectionsHeader}>
         <h2 className={connectionsStyles.connectionsTitle}>Connections</h2>
         <p className={connectionsStyles.connectionsSubtitle}>

@@ -18,7 +18,10 @@
 }
 
 .inviteModalInner {
-  background: var(--bg-card, #1a1a2e);
+  /* Opaque, theme-aware panel. Was var(--bg-card, #1a1a2e): the 4%-tint
+     card background made the panel effectively transparent over the dark
+     overlay, leaving light-theme dialog text unreadable. */
+  background: var(--bg-modal);
   border: 1px solid var(--border);
   border-radius: 16px;
   width: 100%;
@@ -133,66 +136,6 @@
   text-overflow: ellipsis;
 }
 
-.friendInviteSelect {
-  padding: 3px 4px;
-  font-size: 11px;
-  background: transparent;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  color: var(--text);
-  cursor: pointer;
-  max-width: 100px;
-}
-
-.lessonFull {
-  font-size: 11px;
-  color: var(--text);
-  font-style: italic;
-}
-
-.inviteDropdown {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  width: 100%;
-  background: #1e1e2e;
-  border-radius: 8px;
-  padding: 4px;
-  max-height: 180px;
-  overflow-y: auto;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
-  border: 1px solid var(--border);
-}
-
-.inviteDropdownItem {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 12px;
-  border-radius: 6px;
-  border: none;
-  background: transparent;
-  color: #fff;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  text-align: left;
-  transition: background 0.1s ease;
-}
-
-.inviteDropdownItem:hover {
-  background: rgba(168, 85, 247, 0.3);
-}
-
-.inviteDropdownAvatar {
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  object-fit: cover;
-  flex-shrink: 0;
-}
-
 /* ── Sync Error Modal ── */
 .errorModalOverlay {
   position: fixed;
@@ -228,12 +171,6 @@
   color: var(--text-h);
 }
 
-.errorModalMessage {
-  color: var(--text);
-  margin-bottom: 16px;
-  line-height: 1.5;
-}
-
 .errorModalLessonCard {
   background: var(--social-bg);
   border-radius: 8px;
@@ -250,12 +187,6 @@
 .errorModalLessonTime {
   font-size: 13px;
   color: var(--text);
-}
-
-.errorModalLessonCoach {
-  font-size: 13px;
-  color: var(--text);
-  margin-top: 4px;
 }
 
 .errorModalRawError {
