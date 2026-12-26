@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, afterEach } from 'vitest'
 import { parsePlatform, alarmBlockerFor, detectPlatform, resetPlatformCache } from '../platform'
 import type { PlatformSignals, PlatformInfo } from '../platform'
 
@@ -210,5 +210,44 @@ describe('detectPlatform', () => {
     const c = detectPlatform()
     expect(c).not.toBe(a)
     expect(c).toEqual(a)
+  })
+})
+
+describe('detectPlatform — forced debug platforms (?platform=)', () => {
+  const originalSearch = window.location.search
+  afterEach(() => {
+    window.history.replaceState({}, '', originalSearch || '/')
+    resetPlatformCache()
+  })
+
+  it('?platform=ios forces the iOS result on a non-iOS browser', () => {
+    window.history.replaceState({}, '', '/?platform=ios')
+    resetPlatformCache()
+    const p = detectPlatform()
+    expect(p.isIOS).toBe(true)
+    expect(p.isStandalone).toBe(false)
+    expect(p.iosVersionAtLeast16_4).toBe(true)
+    expect(p.isInAppBrowser).toBe(false)
+  })
+
+  it('?platform=ios-inapp flags the embedded-browser note', () => {
+    window.history.replaceState({}, '', '/?platform=ios-inapp')
+    resetPlatformCache()
+    expect(detectPlatform().isInAppBrowser).toBe(true)
+  })
+
+  it('?platform=ios-legacy reports a pre-16.4 version and blocks alarms', () => {
+    window.history.replaceState({}, '', '/?platform=ios-legacy')
+    resetPlatformCache()
+    const p = detectPlatform()
+    expect(p.iosVersion).toBe('15.8')
+    expect(p.iosVersionAtLeast16_4).toBe(false)
+    expect(alarmBlockerFor(p, true)).toBe('ios-old-version')
+  })
+
+  it('ignores unknown ?platform values', () => {
+    window.history.replaceState({}, '', '/?platform=samsung-tv')
+    resetPlatformCache()
+    expect(detectPlatform().isIOS).toBe(false)
   })
 })

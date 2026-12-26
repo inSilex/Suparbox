@@ -122,6 +122,29 @@ export function parsePlatform(s: PlatformSignals): PlatformInfo {
 
 let cached: PlatformInfo | null = null
 
+/**
+ * Debug seam: `?platform=ios` (also `ios-inapp`, `ios-legacy`) forces the
+ * iOS detection result so the install dialog and the iOS alarm gating can be
+ * previewed on any device — no iPhone required. Unset (or unknown) value =
+ * real detection. Read once per page load, since detection is memoized.
+ */
+const FORCED_PLATFORMS: Record<string, Partial<PlatformInfo>> = {
+  ios: { isIOS: true, isStandalone: false, iosVersion: '17.0', iosVersionAtLeast16_4: true, isInAppBrowser: false },
+  'ios-inapp': { isIOS: true, isStandalone: false, iosVersion: '17.0', iosVersionAtLeast16_4: true, isInAppBrowser: true },
+  'ios-legacy': { isIOS: true, isStandalone: false, iosVersion: '15.8', iosVersionAtLeast16_4: false, isInAppBrowser: false },
+}
+
+function applyForcedPlatform(parsed: PlatformInfo): PlatformInfo {
+  let name: string | null = null
+  try {
+    name = new URLSearchParams(window.location.search).get('platform')
+  } catch {
+    return parsed // no URL access (non-browser environment)
+  }
+  const forced = name ? FORCED_PLATFORMS[name] : undefined
+  return forced ? { ...parsed, ...forced } : parsed
+}
+
 /** Collect the real browser signals and parse them (memoized). */
 export function detectPlatform(): PlatformInfo {
   if (cached) return cached
@@ -140,7 +163,7 @@ export function detectPlatform(): PlatformInfo {
     standaloneMedia = false
   }
 
-  cached = parsePlatform({
+  cached = applyForcedPlatform(parsePlatform({
     userAgent: nav.userAgent ?? '',
     platform: nav.platform ?? '',
     maxTouchPoints: nav.maxTouchPoints ?? 0,
@@ -148,7 +171,7 @@ export function detectPlatform(): PlatformInfo {
     navigatorStandalone: nav.standalone === true,
     standaloneReferrer: typeof document !== 'undefined' && /^ios-app:\/\//.test(document.referrer),
     chromiumBrands: brands,
-  })
+  }))
   return cached
 }
 
