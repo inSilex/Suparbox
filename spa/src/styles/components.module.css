@@ -4,6 +4,9 @@
   border: 1px solid transparent;
   cursor: pointer;
   font: inherit;
+  /* Action labels carry the tint themselves — semibold keeps them legible
+     and gives the buttons presence on both themes. */
+  font-weight: 600;
   background: transparent;
   color: var(--text-h);
   transition: background 0.15s ease, border-color 0.15s ease, transform 0.05s ease;

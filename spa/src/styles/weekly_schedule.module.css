@@ -118,8 +118,8 @@
 }
 
 .disabledBtn {
-  background: #59595c !important;
-  color: #8b8b8e !important;
+  background: var(--btn-muted-bg) !important;
+  color: var(--btn-muted-fg) !important;
   border-color: transparent !important;
 }
 .lessonHighlight {
@@ -265,7 +265,7 @@
 
 .dayChip {
   flex: 1;
-  background: var(--bg);
+  background: var(--bg-surface);
   border: 1px solid var(--border);
   border-radius: 6px;
   display: flex;

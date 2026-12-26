@@ -1,8 +1,17 @@
 :root {
   --text: #6b6375;
-  --text-h: #08060d;
-  --bg: #fff;
-  --bg-card: rgba(170, 59, 255, 0.04);
+  /* Headings/labels: a soft near-black. The old #08060d read as harsh
+     against the (now softer) page background. */
+  --text-h: #26232e;
+  /* Soft violet-tinted page background — pure #fff read as "too white".
+     Elevated surfaces (cards, rows, chips) sit on top in white. */
+  --bg: #f4f3f6;
+  /* White card/row surface on the gray page. Dark keeps its faint
+     purple tint instead. */
+  --bg-card: #ffffff;
+  /* Surface that must match the page in dark theme (day chips, etc.) —
+     white in light, identical to --bg in dark. */
+  --bg-surface: #ffffff;
   /* Opaque dialog surface. Modals float over a dark overlay, so they need a
      solid theme-aware background — the old near-transparent --bg-card tint
      made dialog text unreadable in light theme. */
@@ -46,38 +55,43 @@
        blue   — join-from-waitlist, Connect
        purple — Invite / auto-signup (app accent)
        red    — Leave / Unsubscribe / Disconnect */
-  --btn-green-bg: color-mix(in srgb, #22c55e 13%, transparent);
+  --btn-green-bg: color-mix(in srgb, #22c55e 20%, transparent);
   --btn-green-fg: #166534;
-  --btn-green-bg-hover: color-mix(in srgb, #22c55e 22%, transparent);
+  --btn-green-bg-hover: color-mix(in srgb, #22c55e 30%, transparent);
   --btn-green-fg-hover: #166534;
-  --btn-green-border: color-mix(in srgb, #22c55e 30%, transparent);
+  --btn-green-border: color-mix(in srgb, #22c55e 45%, transparent);
   --btn-green-shadow: none;
 
-  --btn-amber-bg: color-mix(in srgb, #f59e0b 15%, transparent);
+  --btn-amber-bg: color-mix(in srgb, #f59e0b 22%, transparent);
   --btn-amber-fg: #92400e;
-  --btn-amber-bg-hover: color-mix(in srgb, #f59e0b 26%, transparent);
+  --btn-amber-bg-hover: color-mix(in srgb, #f59e0b 32%, transparent);
   --btn-amber-fg-hover: #92400e;
-  --btn-amber-border: color-mix(in srgb, #f59e0b 35%, transparent);
+  --btn-amber-border: color-mix(in srgb, #f59e0b 45%, transparent);
   --btn-amber-shadow: none;
 
-  --btn-blue-bg: color-mix(in srgb, #3b82f6 13%, transparent);
+  --btn-blue-bg: color-mix(in srgb, #3b82f6 20%, transparent);
   --btn-blue-fg: #1d4ed8;
-  --btn-blue-bg-hover: color-mix(in srgb, #3b82f6 22%, transparent);
+  --btn-blue-bg-hover: color-mix(in srgb, #3b82f6 30%, transparent);
   --btn-blue-fg-hover: #1d4ed8;
-  --btn-blue-border: color-mix(in srgb, #3b82f6 30%, transparent);
+  --btn-blue-border: color-mix(in srgb, #3b82f6 45%, transparent);
   --btn-blue-shadow: none;
 
-  --btn-purple-bg: color-mix(in srgb, #aa3bff 12%, transparent);
+  --btn-purple-bg: color-mix(in srgb, #aa3bff 18%, transparent);
   --btn-purple-fg: #7e22ce;
-  --btn-purple-bg-hover: color-mix(in srgb, #aa3bff 20%, transparent);
+  --btn-purple-bg-hover: color-mix(in srgb, #aa3bff 28%, transparent);
   --btn-purple-fg-hover: #7e22ce;
-  --btn-purple-border: color-mix(in srgb, #aa3bff 28%, transparent);
+  --btn-purple-border: color-mix(in srgb, #aa3bff 42%, transparent);
 
-  --btn-red-bg: color-mix(in srgb, #ef4444 11%, transparent);
+  --btn-red-bg: color-mix(in srgb, #ef4444 18%, transparent);
   --btn-red-fg: #b91c1c;
-  --btn-red-bg-hover: color-mix(in srgb, #ef4444 20%, transparent);
+  --btn-red-bg-hover: color-mix(in srgb, #ef4444 28%, transparent);
   --btn-red-fg-hover: #b91c1c;
-  --btn-red-border: color-mix(in srgb, #ef4444 28%, transparent);
+  --btn-red-border: color-mix(in srgb, #ef4444 42%, transparent);
+
+  /* Disabled/muted action (the "Locked" chip): recessed into the surface
+     instead of a solid dark block. Dark keeps its gray chip values. */
+  --btn-muted-bg: rgba(0, 0, 0, 0.05);
+  --btn-muted-fg: #6e6b76;
 
   --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
   --heading: system-ui, 'Segoe UI', Roboto, sans-serif;
@@ -106,6 +120,8 @@
   --text-h: #f3f4f6;
   --bg: #16171d;
   --bg-card: rgba(170, 59, 255, 0.08);
+  /* Same as the page in dark — chrome surfaces stay flush. */
+  --bg-surface: #16171d;
   --bg-modal: #1e1f27;
   --bg-muted: rgba(255, 255, 255, 0.05);
   --border: #2e303a;
@@ -158,6 +174,9 @@
   --btn-red-bg-hover: #ef4444;
   --btn-red-fg-hover: #fff;
   --btn-red-border: rgba(239, 68, 68, 0.2);
+
+  --btn-muted-bg: #59595c;
+  --btn-muted-fg: #8b8b8e;
 }
 
 body {
