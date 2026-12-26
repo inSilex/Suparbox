@@ -402,13 +402,14 @@
 }
 
 .btnAutoSignup {
-  background: rgba(170, 59, 255, 0.1);
-  color: var(--accent);
+  background: var(--btn-purple-bg);
+  color: var(--btn-purple-fg);
+  border-color: var(--btn-purple-border);
 }
 
 .btnAutoSignup:hover:not(:disabled) {
-  background: var(--accent);
-  color: #fff;
+  background: var(--btn-purple-bg-hover);
+  color: var(--btn-purple-fg-hover);
 }
 
 .btnAutoSignupActive {

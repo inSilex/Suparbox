@@ -1,51 +1,64 @@
-/** Theme mode selection.
- *
- *  'auto' follows the OS preference (prefers-color-scheme); 'light'/'dark'
- *  force a theme. The choice is persisted in localStorage and reflected on
- *  <html data-theme="..."> — the CSS variables in global.css key off that
- *  attribute, and an early inline script in index.html applies the stored
- *  mode before first paint so there is no flash of the wrong theme.
- */
-export type ThemeMode = 'auto' | 'light' | 'dark'
+// Theme handling: a binary light/dark choice persisted in localStorage.
+// On the very first visit the OS "prefers-color-scheme: dark" preference
+// seeds the initial value; from then on the user's choice always wins —
+// there is no "follow OS" mode to fall back to.
+//
+// The attribute is applied before first paint by the early inline script in
+// index.html (which duplicates the storage key + seeding logic); the toggle
+// in AppTabBar updates it at runtime.
 
-const KEY = 'suparbox.theme.v1'
+export type ThemeMode = 'light' | 'dark'
 
-const CYCLE: ThemeMode[] = ['auto', 'light', 'dark']
+const THEME_STORAGE_KEY = 'suparbox.theme.v1'
 
-export function cycleThemeMode(mode: ThemeMode): ThemeMode {
-  return CYCLE[(CYCLE.indexOf(mode) + 1) % CYCLE.length]
+function prefersDark(): boolean {
+  try {
+    return (
+      typeof matchMedia === 'function' &&
+      matchMedia('(prefers-color-scheme: dark)').matches
+    )
+  } catch {
+    return false
+  }
 }
 
-export function loadThemeMode(): ThemeMode {
+/** The stored choice, or null on a fresh install / when storage is blocked. */
+export function loadStoredThemeMode(): ThemeMode | null {
   try {
-    const raw = localStorage.getItem(KEY)
-    return raw === 'light' || raw === 'dark' ? raw : 'auto'
+    const raw = localStorage.getItem(THEME_STORAGE_KEY)
+    return raw === 'light' || raw === 'dark' ? raw : null
   } catch {
-    return 'auto'
+    return null
   }
+}
+
+/**
+ * The theme to start on: the stored choice if there is one, otherwise the
+ * OS preference (dark when the OS prefers dark, light otherwise).
+ */
+export function getInitialThemeMode(): ThemeMode {
+  return loadStoredThemeMode() ?? (prefersDark() ? 'dark' : 'light')
+}
+
+export function toggleThemeMode(mode: ThemeMode): ThemeMode {
+  return mode === 'dark' ? 'light' : 'dark'
 }
 
 export function saveThemeMode(mode: ThemeMode): void {
   try {
-    // 'auto' is the default: store nothing rather than an explicit value.
-    if (mode === 'auto') localStorage.removeItem(KEY)
-    else localStorage.setItem(KEY, mode)
+    localStorage.setItem(THEME_STORAGE_KEY, mode)
   } catch {
-    // Private browsing etc. — the theme just won't persist across reloads.
+    // Storage unavailable (private mode, blocked cookies) — the toggle
+    // still applies for this session.
   }
 }
 
-/** Reflect the mode on the document so the CSS variables switch. */
+/** Reflects the mode on <html data-theme>, which the CSS variables key off. */
 export function applyThemeMode(mode: ThemeMode): void {
-  if (mode === 'auto') document.documentElement.removeAttribute('data-theme')
-  else document.documentElement.setAttribute('data-theme', mode)
+  document.documentElement.setAttribute('data-theme', mode)
 }
 
-/** Human-readable label for the toggle (tooltip / screen reader). */
+/** Action label for the toggle button (it flips the theme, it is not a state). */
 export function themeModeLabel(mode: ThemeMode): string {
-  switch (mode) {
-    case 'light': return 'Theme: light'
-    case 'dark': return 'Theme: dark'
-    default: return 'Theme: auto (follows system)'
-  }
+  return mode === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'
 }

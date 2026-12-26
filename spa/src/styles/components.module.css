@@ -14,44 +14,56 @@
 }
 
 .btnJoin {
-  background: #22c55e;
-  color: #fff;
-  box-shadow: 0 2px 8px rgba(34, 197, 94, 0.35);
+  background: var(--btn-green-bg);
+  color: var(--btn-green-fg);
+  border-color: var(--btn-green-border);
+  box-shadow: var(--btn-green-shadow);
 }
-.btnJoin:hover:not(:disabled) { background: #16a34a; }
+.btnJoin:hover:not(:disabled) {
+  background: var(--btn-green-bg-hover);
+  color: var(--btn-green-fg-hover);
+}
 
 .btnWaitlist {
-  background: #f59e0b;
-  color: #fff;
-  box-shadow: 0 2px 8px rgba(245, 158, 11, 0.3);
+  background: var(--btn-amber-bg);
+  color: var(--btn-amber-fg);
+  border-color: var(--btn-amber-border);
+  box-shadow: var(--btn-amber-shadow);
 }
-.btnWaitlist:hover:not(:disabled) { background: #d97706; }
+.btnWaitlist:hover:not(:disabled) {
+  background: var(--btn-amber-bg-hover);
+  color: var(--btn-amber-fg-hover);
+}
 
 .btnWaitlistJoin {
-  background: #3b82f6;
-  color: #fff;
-  box-shadow: 0 2px 8px rgba(59, 130, 246, 0.3);
+  background: var(--btn-blue-bg);
+  color: var(--btn-blue-fg);
+  border-color: var(--btn-blue-border);
+  box-shadow: var(--btn-blue-shadow);
 }
-.btnWaitlistJoin:hover:not(:disabled) { background: #2563eb; }
+.btnWaitlistJoin:hover:not(:disabled) {
+  background: var(--btn-blue-bg-hover);
+  color: var(--btn-blue-fg-hover);
+}
 
 .btnInvite {
-  background: var(--accent-bg);
-  color: var(--accent);
-  border: 1px solid var(--accent-border);
+  background: var(--btn-purple-bg);
+  color: var(--btn-purple-fg);
+  border: 1px solid var(--btn-purple-border);
 }
 .btnInvite:hover:not(:disabled) {
-  background: var(--accent);
-  color: #fff;
+  background: var(--btn-purple-bg-hover);
+  color: var(--btn-purple-fg-hover);
 }
 
 .btnUnsubscribe {
-  background: rgba(239, 68, 68, 0.1);
-  color: #ef4444;
-  border: 1px solid rgba(239, 68, 68, 0.2);
+  background: var(--btn-red-bg);
+  color: var(--btn-red-fg);
+  border: 1px solid var(--btn-red-border);
 }
 .btnUnsubscribe:hover:not(:disabled) {
-  background: #ef4444;
-  color: #fff;
+  background: var(--btn-red-bg-hover);
+  color: var(--btn-red-fg-hover);
 }
 
 /* .lessonRowDisabled is a marker class — visual styles applied to children */
@@ -72,12 +84,14 @@
 }
 
 .btnGreen {
-  background: #22c55e !important;
-  color: white !important;
-  box-shadow: 0 1px 4px rgba(34, 197, 94, 0.3);
+  background: var(--btn-green-bg) !important;
+  color: var(--btn-green-fg) !important;
+  border-color: var(--btn-green-border);
+  box-shadow: var(--btn-green-shadow);
 }
 .btnGreen:hover:not(:disabled) {
-  background: #16a34a !important;
+  background: var(--btn-green-bg-hover) !important;
+  color: var(--btn-green-fg-hover) !important;
 }
 
 .btnGreenOutline {
@@ -94,8 +108,8 @@
 }
 
 /* Common variants used in modules */
-.btnConnect { background-color: #4285f4 !important; color: white !important; }
-.btnDisconnect { background-color: rgba(239, 68, 68, 0.1) !important; color: #ef4444 !important; border: 1px solid rgba(239, 68, 68, 0.2) !important; }
+.btnConnect { background-color: var(--btn-blue-bg) !important; color: var(--btn-blue-fg) !important; border-color: var(--btn-blue-border); }
+.btnDisconnect { background-color: var(--btn-red-bg) !important; color: var(--btn-red-fg) !important; border: 1px solid var(--btn-red-border) !important; }
 
 .card {
   border: 1px solid var(--border);

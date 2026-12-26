@@ -8,12 +8,19 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Suparbox</title>
     <script>
-      // Apply the stored theme before first paint to avoid a flash of the
-      // wrong theme. Keep the storage key in sync with src/lib/theme.ts.
+      // Set the theme before first paint to avoid a flash. The stored
+      // choice wins; on a first visit the OS preference seeds it (the
+      // toggle is binary light/dark from then on). Keep the storage key
+      // and seeding logic in sync with src/lib/theme.ts.
       try {
         var t = localStorage.getItem('suparbox.theme.v1')
-        if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t)
-      } catch (e) {}
+        if (t !== 'light' && t !== 'dark') {
+          t = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+        }
+        document.documentElement.setAttribute('data-theme', t)
+      } catch (e) {
+        document.documentElement.setAttribute('data-theme', 'light')
+      }
     </script>
   </head>
   <body>

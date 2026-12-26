@@ -1,43 +1,69 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import {
-  cycleThemeMode, loadThemeMode, saveThemeMode, applyThemeMode, themeModeLabel,
+  loadStoredThemeMode, getInitialThemeMode, toggleThemeMode, saveThemeMode, applyThemeMode, themeModeLabel,
 } from '../lib/theme'
 
 const KEY = 'suparbox.theme.v1'
+
+// jsdom has no matchMedia; stub it per test to simulate the OS preference.
+function stubMatchMedia(prefersDark: boolean) {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: prefersDark && query.includes('prefers-color-scheme: dark'),
+    media: query,
+  }))
+}
 
 describe('theme mode', () => {
   beforeEach(() => {
     localStorage.clear()
     document.documentElement.removeAttribute('data-theme')
+    vi.unstubAllGlobals()
+  })
+  afterEach(() => {
+    vi.unstubAllGlobals()
   })
 
-  it('cycles auto → light → dark → auto', () => {
-    expect(cycleThemeMode('auto')).toBe('light')
-    expect(cycleThemeMode('light')).toBe('dark')
-    expect(cycleThemeMode('dark')).toBe('auto')
+  it('toggles between light and dark', () => {
+    expect(toggleThemeMode('light')).toBe('dark')
+    expect(toggleThemeMode('dark')).toBe('light')
   })
 
-  it('defaults to auto when nothing is stored', () => {
-    expect(loadThemeMode()).toBe('auto')
-  })
-
-  it('round-trips explicit choices', () => {
-    saveThemeMode('light')
-    expect(loadThemeMode()).toBe('light')
-    saveThemeMode('dark')
-    expect(loadThemeMode()).toBe('dark')
-  })
-
-  it("stores nothing for auto (it's the default)", () => {
-    saveThemeMode('light')
-    saveThemeMode('auto')
-    expect(localStorage.getItem(KEY)).toBeNull()
-    expect(loadThemeMode()).toBe('auto')
+  it('has no stored choice on a fresh install', () => {
+    expect(loadStoredThemeMode()).toBeNull()
   })
 
   it('ignores garbage in storage', () => {
     localStorage.setItem(KEY, 'sepia')
-    expect(loadThemeMode()).toBe('auto')
+    expect(loadStoredThemeMode()).toBeNull()
+  })
+
+  it('seeds the initial theme from the OS preference', () => {
+    stubMatchMedia(true)
+    expect(getInitialThemeMode()).toBe('dark')
+    stubMatchMedia(false)
+    expect(getInitialThemeMode()).toBe('light')
+  })
+
+  it('falls back to light without matchMedia', () => {
+    // jsdom default: no matchMedia at all.
+    expect(getInitialThemeMode()).toBe('light')
+  })
+
+  it('a stored choice wins over the OS preference', () => {
+    stubMatchMedia(true)
+    saveThemeMode('light')
+    expect(getInitialThemeMode()).toBe('light')
+    saveThemeMode('dark')
+    stubMatchMedia(false)
+    expect(getInitialThemeMode()).toBe('dark')
+  })
+
+  it('round-trips the choice through storage', () => {
+    saveThemeMode('light')
+    expect(loadStoredThemeMode()).toBe('light')
+    expect(localStorage.getItem(KEY)).toBe('light')
+    saveThemeMode('dark')
+    expect(loadStoredThemeMode()).toBe('dark')
   })
 
   it('reflects the mode on <html data-theme>', () => {
@@ -45,13 +71,10 @@ describe('theme mode', () => {
     expect(document.documentElement.getAttribute('data-theme')).toBe('dark')
     applyThemeMode('light')
     expect(document.documentElement.getAttribute('data-theme')).toBe('light')
-    applyThemeMode('auto')
-    expect(document.documentElement.hasAttribute('data-theme')).toBe(false)
   })
 
-  it('labels each mode for the toggle', () => {
-    expect(themeModeLabel('auto')).toMatch(/auto/i)
-    expect(themeModeLabel('light')).toBe('Theme: light')
-    expect(themeModeLabel('dark')).toBe('Theme: dark')
+  it('labels the toggle with the action it performs', () => {
+    expect(themeModeLabel('light')).toBe('Switch to dark theme')
+    expect(themeModeLabel('dark')).toBe('Switch to light theme')
   })
 })

@@ -27,12 +27,57 @@
   /* Toast inverse-surface palette (Material 3 snackbar pattern): the toast
      takes the opposite surface from the page — charcoal in light theme, light
      in dark theme — so it stands out in any theme. Dark values live in the
-     dark blocks below. */
+     dark block below. */
   --toast-bg: #27272a;
   --toast-color: #fafafa;
   --toast-border: rgba(255, 255, 255, 0.12);
   --toast-shadow:
     rgba(0, 0, 0, 0.35) 0 12px 32px, rgba(0, 0, 0, 0.22) 0 2px 8px;
+
+  /* Action-button palette. Design rule: saturated fills live on dark
+     surfaces only. On light surfaces buttons go tonal — a soft tint of the
+     semantic hue with a deep-hue label (Material 3 tonal-button pattern) —
+     so they stay readable (all label/background pairs clear WCAG AA) without
+     shouting against the white page. Hover deepens the tint; there is no
+     flip to a solid fill. The dark block restores solid fills + glow
+     shadows. Families (by hue, reused across pages):
+       green  — Join / booked actions
+       amber  — Waitlist
+       blue   — join-from-waitlist, Connect
+       purple — Invite / auto-signup (app accent)
+       red    — Leave / Unsubscribe / Disconnect */
+  --btn-green-bg: color-mix(in srgb, #22c55e 13%, transparent);
+  --btn-green-fg: #166534;
+  --btn-green-bg-hover: color-mix(in srgb, #22c55e 22%, transparent);
+  --btn-green-fg-hover: #166534;
+  --btn-green-border: color-mix(in srgb, #22c55e 30%, transparent);
+  --btn-green-shadow: none;
+
+  --btn-amber-bg: color-mix(in srgb, #f59e0b 15%, transparent);
+  --btn-amber-fg: #92400e;
+  --btn-amber-bg-hover: color-mix(in srgb, #f59e0b 26%, transparent);
+  --btn-amber-fg-hover: #92400e;
+  --btn-amber-border: color-mix(in srgb, #f59e0b 35%, transparent);
+  --btn-amber-shadow: none;
+
+  --btn-blue-bg: color-mix(in srgb, #3b82f6 13%, transparent);
+  --btn-blue-fg: #1d4ed8;
+  --btn-blue-bg-hover: color-mix(in srgb, #3b82f6 22%, transparent);
+  --btn-blue-fg-hover: #1d4ed8;
+  --btn-blue-border: color-mix(in srgb, #3b82f6 30%, transparent);
+  --btn-blue-shadow: none;
+
+  --btn-purple-bg: color-mix(in srgb, #aa3bff 12%, transparent);
+  --btn-purple-fg: #7e22ce;
+  --btn-purple-bg-hover: color-mix(in srgb, #aa3bff 20%, transparent);
+  --btn-purple-fg-hover: #7e22ce;
+  --btn-purple-border: color-mix(in srgb, #aa3bff 28%, transparent);
+
+  --btn-red-bg: color-mix(in srgb, #ef4444 11%, transparent);
+  --btn-red-fg: #b91c1c;
+  --btn-red-bg-hover: color-mix(in srgb, #ef4444 20%, transparent);
+  --btn-red-fg-hover: #b91c1c;
+  --btn-red-border: color-mix(in srgb, #ef4444 28%, transparent);
 
   --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
   --heading: system-ui, 'Segoe UI', Roboto, sans-serif;
@@ -52,37 +97,10 @@
   }
 }
 
-/* Dark theme. Applied when the OS prefers dark and the user hasn't forced
-   light mode, or when the user explicitly picked dark (the standalone block
-   below — the two must stay in sync). data-theme is set by the early script
-   in index.html and by src/lib/theme.ts. */
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) {
-    --text: #9ca3af;
-    --text-h: #f3f4f6;
-    --bg: #16171d;
-    --bg-card: rgba(170, 59, 255, 0.08);
-    --bg-modal: #1e1f27;
-    --bg-muted: rgba(255, 255, 255, 0.05);
-    --border: #2e303a;
-    --code-bg: #1f2028;
-    --accent: #c084fc;
-    --accent-bg: rgba(192, 132, 252, 0.15);
-    --accent-border: rgba(192, 132, 252, 0.5);
-    --fresh-blink-bg: rgba(251, 191, 36, 0.18);
-    --fresh-blink-ring: rgba(251, 191, 36, 0.4);
-    --fresh-border: rgba(251, 191, 36, 0.5);
-    --social-bg: rgba(47, 48, 58, 0.5);
-    --shadow:
-      rgba(0, 0, 0, 0.4) 0 10px 15px -3px, rgba(0, 0, 0, 0.25) 0 4px 6px -2px;
-    --toast-bg: #f4f4f5;
-    --toast-color: #18181b;
-    --toast-border: rgba(0, 0, 0, 0.12);
-    --toast-shadow:
-      rgba(0, 0, 0, 0.6) 0 12px 32px, rgba(0, 0, 0, 0.45) 0 2px 8px;
-  }
-}
-
+/* Dark theme. data-theme is always set on <html>: the early script in
+   index.html applies the stored choice (or, on a first visit, the OS
+   preference), and the AppTabBar toggle updates it at runtime. The OS
+   preference only seeds the initial value — there is no follow-OS mode. */
 :root[data-theme='dark'] {
   --text: #9ca3af;
   --text-h: #f3f4f6;
@@ -106,6 +124,40 @@
   --toast-border: rgba(0, 0, 0, 0.12);
   --toast-shadow:
     rgba(0, 0, 0, 0.6) 0 12px 32px, rgba(0, 0, 0, 0.45) 0 2px 8px;
+
+  /* Solid fills + glow shadows read well on dark surfaces — keep them. */
+  --btn-green-bg: #22c55e;
+  --btn-green-fg: #fff;
+  --btn-green-bg-hover: #16a34a;
+  --btn-green-fg-hover: #fff;
+  --btn-green-border: transparent;
+  --btn-green-shadow: 0 2px 8px rgba(34, 197, 94, 0.35);
+
+  --btn-amber-bg: #f59e0b;
+  --btn-amber-fg: #fff;
+  --btn-amber-bg-hover: #d97706;
+  --btn-amber-fg-hover: #fff;
+  --btn-amber-border: transparent;
+  --btn-amber-shadow: 0 2px 8px rgba(245, 158, 11, 0.3);
+
+  --btn-blue-bg: #3b82f6;
+  --btn-blue-fg: #fff;
+  --btn-blue-bg-hover: #2563eb;
+  --btn-blue-fg-hover: #fff;
+  --btn-blue-border: transparent;
+  --btn-blue-shadow: 0 2px 8px rgba(59, 130, 246, 0.3);
+
+  --btn-purple-bg: var(--accent-bg);
+  --btn-purple-fg: var(--accent);
+  --btn-purple-bg-hover: var(--accent);
+  --btn-purple-fg-hover: #fff;
+  --btn-purple-border: var(--accent-border);
+
+  --btn-red-bg: rgba(239, 68, 68, 0.1);
+  --btn-red-fg: #ef4444;
+  --btn-red-bg-hover: #ef4444;
+  --btn-red-fg-hover: #fff;
+  --btn-red-border: rgba(239, 68, 68, 0.2);
 }
 
 body {

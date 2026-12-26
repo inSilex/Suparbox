@@ -134,15 +134,15 @@
 }
 
 .btnInvite {
-  background-color: var(--accent-bg);
-  color: var(--accent);
-  border: 1px solid var(--accent-border);
+  background-color: var(--btn-purple-bg);
+  color: var(--btn-purple-fg);
+  border: 1px solid var(--btn-purple-border);
 }
 
 .btnUnsubscribe {
-  background-color: rgba(239, 68, 68, 0.1);
-  color: #ef4444;
-  border: 1px solid rgba(239, 68, 68, 0.2);
+  background-color: var(--btn-red-bg);
+  color: var(--btn-red-fg);
+  border: 1px solid var(--btn-red-border);
 }
 
 .btnGreenOutline {
@@ -262,12 +262,14 @@
   padding: 6px 12px;
   font-size: 13px;
   border-radius: 6px;
-  background-color: #22c55e;
-  color: white;
+  background-color: var(--btn-green-bg);
+  color: var(--btn-green-fg);
+  border-color: var(--btn-green-border);
 }
 
 .btnGreen:hover:not(:disabled) {
-  background-color: #16a34a;
+  background-color: var(--btn-green-bg-hover);
+  color: var(--btn-green-fg-hover);
 }
 
 /* ── Custom checkboxes ── */

@@ -258,23 +258,26 @@
 }
 
 .btnConnect {
-  background-color: #4285f4;
-  color: white;
+  background-color: var(--btn-blue-bg);
+  color: var(--btn-blue-fg);
+  border-color: var(--btn-blue-border);
 }
 
 .btnDisconnect {
-  background-color: rgba(239, 68, 68, 0.1);
-  color: #ef4444;
-  border: 1px solid rgba(239, 68, 68, 0.2);
+  background-color: var(--btn-red-bg);
+  color: var(--btn-red-fg);
+  border: 1px solid var(--btn-red-border);
 }
 
 .btnGreen {
-  background-color: #22c55e;
-  color: white;
+  background-color: var(--btn-green-bg);
+  color: var(--btn-green-fg);
+  border-color: var(--btn-green-border);
 }
 
 .btnGreen:hover:not(:disabled) {
-  background-color: #16a34a;
+  background-color: var(--btn-green-bg-hover);
+  color: var(--btn-green-fg-hover);
 }
 
 /* ── Custom checkbox ── */
