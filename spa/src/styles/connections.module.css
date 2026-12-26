@@ -32,6 +32,7 @@
   border: 1px solid var(--border);
   border-radius: 12px;
   background: color-mix(in srgb, var(--bg) 98%, #ffffff 2%);
+  box-shadow: var(--shadow-card);
   padding: 16px 20px;
 }
 

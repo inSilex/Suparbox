@@ -95,6 +95,7 @@
 .lessonRow {
   background: var(--bg-card);
   border: 1px solid var(--border);
+  box-shadow: var(--shadow-card);
   border-radius: 8px;
   padding: 8px;
   display: flex;

@@ -33,6 +33,7 @@
   border: 1px solid var(--border);
   border-radius: 12px;
   background: var(--bg-card);
+  box-shadow: var(--shadow-card);
   padding: 16px;
   transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
@@ -196,6 +197,7 @@
 .autoSignupCard {
   background: var(--bg-card);
   border: 1px solid var(--border);
+  box-shadow: var(--shadow-card);
   border-radius: 12px;
   padding: 16px;
   display: flex;

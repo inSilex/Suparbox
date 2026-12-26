@@ -33,11 +33,10 @@
   padding: 10px 12px;
   border-radius: 10px;
   border: 1px solid var(--toast-border);
-  /* Inverse-surface pattern (Material 3 snackbar): the toast takes the
-     opposite surface from the page — charcoal in light theme, light in dark
-     theme — so it stands out against any background in any theme. The
-     palette lives in global.css (--toast-*) so the manual theme toggle
-     controls it the same way as the OS preference. */
+  /* The toast matches the active theme's surface (white in light theme) and
+     stands out via border + elevation shadow. Dark theme keeps an inverted
+     light surface, softened. The palette lives in global.css (--toast-*) so
+     the manual theme toggle controls it the same way as the OS preference. */
   background: var(--toast-bg);
   color: var(--toast-color);
   box-shadow: var(--toast-shadow);
