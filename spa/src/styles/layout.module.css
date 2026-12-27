@@ -204,23 +204,24 @@
   background: var(--social-bg);
 }
 
+/* Selector labels are either shown in full or collapsed to zero width —
+   never ellipsised mid-word. Which selectors collapse is measured in
+   MenuBar (the bar either fits or it doesn't); a collapsed label stays
+   clipped in the layout rather than display:none so it keeps reporting
+   its intrinsic width via scrollWidth, which the re-expand test needs. */
 .navBtnLabel {
-  max-width: 300px;
   overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-@media (min-width: 1024px) {
-  .navBtnLabel {
-    max-width: none;
-  }
+.navBtnLabelCollapsed {
+  max-width: 0;
 }
 
-@media (max-width: 600px) {
-  .navBtnLabel {
-    display: none;
-  }
+/* Icon-only mode drops the icon/label gap along with the label — keep
+   this in sync with .navBtn's gap (NAV_LABEL_GAP in MenuBar.tsx). */
+.navBtnCollapsed {
+  gap: 0;
 }
 
 .navDropdown {

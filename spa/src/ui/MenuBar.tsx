@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import layoutStyles from '../styles/layout.module.css'
+import { nextCollapseCount } from '../lib/navCollapse'
 import type { ArboxUserProfile, ArboxMembership, ArboxClubLocation } from '../api/arbox'
 
 export function MenuBar(props: {
@@ -24,9 +25,70 @@ export function MenuBar(props: {
   const selectedLocation = props.locations.find(l => l.id === props.selectedLocationId)
   const isDisabled = props.activeTab !== 'schedule'
 
+  const locationLabel = selectedLocation?.name || 'Location'
+  const membershipLabel = selectedMembership?.membership_types?.name || 'Membership'
+  const filterLabel = props.selectedFilterLocationId
+    ? props.filterLocations?.find(([id]) => id === props.selectedFilterLocationId)?.[1] || 'Filter'
+    : 'All'
+
+  // Selectors in render order. Collapsing eats from the right end, so the
+  // membership selector goes icon-only first and the location selector
+  // last — the most important selector sits furthest from the collapse.
+  const navOrder = [
+    ...(props.locations.length > 0 ? ['location'] : []),
+    ...(props.filterLocations && props.filterLocations.length > 0 ? ['filter'] : []),
+    ...(props.memberships.length > 0 ? ['membership'] : []),
+  ]
+
+  // The bar either fits or it doesn't — measure it, and collapse the
+  // minimum number of rightmost selectors to make it fit; re-expand them
+  // leftmost-first as room appears. Slack is computed from the children's
+  // widths (scrollWidth floors at clientWidth, so it can't report slack
+  // when everything fits — the re-expand test needs a true signed value).
+  // The re-expand test measures with a trial class swap: un-collapse the
+  // candidate, measure, revert — all inside this layout effect, so no
+  // paint ever shows the swap. See lib/navCollapse.ts.
+  const innerRef = useRef<HTMLDivElement>(null)
+  const [collapsedCount, setCollapsedCount] = useState(0)
+  const isNavCollapsed = (key: string) => navOrder.indexOf(key) >= navOrder.length - collapsedCount
+
+  useLayoutEffect(() => {
+    const inner = innerRef.current
+    if (!inner) return
+    const recompute = () => {
+      const cs = getComputedStyle(inner)
+      const pad = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0)
+      const kids = Array.from(inner.children) as HTMLElement[]
+      const gap = parseFloat(cs.columnGap) || 0
+      // Total width the bar needs in its current render state.
+      const need = () =>
+        kids.reduce((sum, kid) => sum + kid.offsetWidth, 0) + gap * (kids.length - 1) + pad
+      const items = Array.from(inner.querySelectorAll<HTMLElement>('[data-nav-item]'))
+      // Leftmost collapsed selector — the first candidate to come back.
+      const candidate = items[items.length - collapsedCount]
+      const candidateBtn = candidate?.querySelector<HTMLElement>('button')
+      const candidateLabel = candidate?.querySelector<HTMLElement>('[data-nav-label]')
+      const slack = inner.clientWidth - need()
+      let slackIfExpanded = Number.POSITIVE_INFINITY
+      if (candidateBtn && candidateLabel) {
+        candidateBtn.classList.remove(layoutStyles.navBtnCollapsed)
+        candidateLabel.classList.remove(layoutStyles.navBtnLabelCollapsed)
+        slackIfExpanded = inner.clientWidth - need()
+        candidateBtn.classList.add(layoutStyles.navBtnCollapsed)
+        candidateLabel.classList.add(layoutStyles.navBtnLabelCollapsed)
+      }
+      const next = nextCollapseCount({ slack, slackIfExpanded, collapsedCount, itemCount: items.length })
+      if (next !== null) setCollapsedCount(next)
+    }
+    recompute()
+    const observer = new ResizeObserver(recompute)
+    observer.observe(inner)
+    return () => observer.disconnect()
+  }, [collapsedCount, locationLabel, membershipLabel, filterLabel])
+
   return (
     <div className={layoutStyles.topbar}>
-      <div className={layoutStyles.topbarInner}>
+      <div className={layoutStyles.topbarInner} ref={innerRef}>
         <div className={layoutStyles.topbarLeft}>
           <div className={layoutStyles.brand}>
             <img src="/logo.png" alt="" className={layoutStyles.brandLogo} />
@@ -34,13 +96,15 @@ export function MenuBar(props: {
           </div>
           <div className={layoutStyles.topbarNav}>
             {props.locations.length > 0 && (
-              <div className={layoutStyles.navItem}>
-                <button 
-                  className={`${layoutStyles.navBtn} ${showLocations ? layoutStyles.active : ''}`} 
+              <div className={layoutStyles.navItem} data-nav-item>
+                <button
+                  className={`${layoutStyles.navBtn} ${showLocations ? layoutStyles.active : ''} ${isNavCollapsed('location') ? layoutStyles.navBtnCollapsed : ''}`}
                   onClick={() => { setShowLocations(!showLocations); setShowMemberships(false); setShowFilters(false); }}
+                  aria-label={locationLabel}
+                  title={locationLabel}
                 >
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
-                  <span className={layoutStyles.navBtnLabel}>{selectedLocation?.name || 'Location'}</span>
+                  <span className={`${layoutStyles.navBtnLabel} ${isNavCollapsed('location') ? layoutStyles.navBtnLabelCollapsed : ''}`} data-nav-label>{locationLabel}</span>
                 </button>
                 {showLocations && (
                   <div className={layoutStyles.navDropdown}>
@@ -57,14 +121,49 @@ export function MenuBar(props: {
                 )}
               </div>
             )}
+            {props.filterLocations && props.filterLocations.length > 0 && (
+              <div className={layoutStyles.navItem} data-nav-item>
+                <button 
+                  className={`${layoutStyles.navBtn} ${showFilters ? layoutStyles.active : ''} ${isDisabled ? layoutStyles.disabled : ''} ${isNavCollapsed('filter') ? layoutStyles.navBtnCollapsed : ''}`} 
+                  onClick={() => { if (!isDisabled) { setShowFilters(!showFilters); setShowMemberships(false); setShowLocations(false); } }}
+                  aria-label={filterLabel}
+                  title={filterLabel}
+                >
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+                  <span className={`${layoutStyles.navBtnLabel} ${isNavCollapsed('filter') ? layoutStyles.navBtnLabelCollapsed : ''}`} data-nav-label>{filterLabel}</span>
+                </button>
+                {showFilters && (
+                  <div className={layoutStyles.navDropdown}>
+                    {props.filterLocations.map(([id, name]) => (
+                      <button 
+                        key={id} 
+                        className={`${layoutStyles.dropdownItem} ${props.selectedFilterLocationId === id ? layoutStyles.active : ''} ${isDisabled ? layoutStyles.disabled : ''}`}
+                        onClick={() => { props.onFilterLocationChange?.(id); setShowFilters(false); }}
+                      >
+                        {name}
+                      </button>
+                    ))}
+                    <button 
+                      key="all"
+                      className={`${layoutStyles.dropdownItem} ${!props.selectedFilterLocationId ? layoutStyles.active : ''} ${isDisabled ? layoutStyles.disabled : ''}`}
+                      onClick={() => { props.onFilterLocationChange?.(0); setShowFilters(false); }}
+                    >
+                      All
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
             {props.memberships.length > 0 && (
-                <div className={layoutStyles.navItem}>
+                <div className={layoutStyles.navItem} data-nav-item>
                   <button 
-                    className={`${layoutStyles.navBtn} ${showMemberships ? layoutStyles.active : ''} ${isDisabled ? layoutStyles.disabled : ''}`} 
+                    className={`${layoutStyles.navBtn} ${showMemberships ? layoutStyles.active : ''} ${isDisabled ? layoutStyles.disabled : ''} ${isNavCollapsed('membership') ? layoutStyles.navBtnCollapsed : ''}`} 
                     onClick={() => { if (!isDisabled) { setShowMemberships(!showMemberships); setShowLocations(false); setShowFilters(false); } }}
+                    aria-label={membershipLabel}
+                    title={membershipLabel}
                   >
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg>
-                    <span className={layoutStyles.navBtnLabel}>{selectedMembership?.membership_types?.name || 'Membership'}</span>
+                    <span className={`${layoutStyles.navBtnLabel} ${isNavCollapsed('membership') ? layoutStyles.navBtnLabelCollapsed : ''}`} data-nav-label>{membershipLabel}</span>
                   </button>
                   {showMemberships && (
                       <div className={layoutStyles.navDropdown}>
@@ -80,37 +179,6 @@ export function MenuBar(props: {
                       </div>
                   )}
                 </div>
-            )}
-            {props.filterLocations && props.filterLocations.length > 0 && (
-              <div className={layoutStyles.navItem}>
-                <button 
-                  className={`${layoutStyles.navBtn} ${showFilters ? layoutStyles.active : ''} ${isDisabled ? layoutStyles.disabled : ''}`} 
-                  onClick={() => { if (!isDisabled) { setShowFilters(!showFilters); setShowMemberships(false); setShowLocations(false); } }}
-                >
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
-                  <span className={layoutStyles.navBtnLabel}>{props.selectedFilterLocationId ? (props.filterLocations.find(([id]) => id === props.selectedFilterLocationId)?.[1] || 'Filter') : 'All'}</span>
-                </button>
-                {showFilters && (
-                  <div className={layoutStyles.navDropdown}>
-                    {props.filterLocations.map(([id, name]) => (
-                      <button 
-                        key={id}
-                        className={`${layoutStyles.dropdownItem} ${props.selectedFilterLocationId === id ? layoutStyles.active : ''} ${isDisabled ? layoutStyles.disabled : ''}`}
-                        onClick={() => { if (!isDisabled) { props.onFilterLocationChange?.(id); setShowFilters(false); }}}
-                      >
-                        {name}
-                      </button>
-                    ))}
-                    <button 
-                      key="all"
-                      className={`${layoutStyles.dropdownItem} ${!props.selectedFilterLocationId ? layoutStyles.active : ''} ${isDisabled ? layoutStyles.disabled : ''}`}
-                      onClick={() => { if (!isDisabled) { props.onFilterLocationChange?.(0); setShowFilters(false); }}}
-                    >
-                      All
-                    </button>
-                  </div>
-                )}
-              </div>
             )}
           </div>
         </div>
