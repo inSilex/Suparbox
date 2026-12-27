@@ -85,6 +85,25 @@
   color: var(--text-h);
 }
 
+/* The single-day view toggle is pointless on phones, where the day-picker
+   layout is already forced (and the week grid unusable). */
+@media (max-width: 600px) {
+  .viewToggleBtn {
+    display: none;
+  }
+}
+
+/* ...and on roomy screens, where the week grid has space for side-by-side
+   buttons and the single-day layout would be a step backwards. "Roomy" =
+   the stacking container query in weekly_schedule.module.css is inactive:
+   7 × 200px columns + 6 × 8px gaps + 2 × 20px page padding = 1488px.
+   Keep in sync with that threshold and the grid geometry. */
+@media (min-width: 1489px) {
+  .viewToggleBtn {
+    display: none;
+  }
+}
+
 .syncLabel {
   font-size: 13px;
   color: var(--text);

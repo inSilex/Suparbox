@@ -35,6 +35,9 @@ export function WeeklySchedulePage(props: {
   selectedLocationId?: number | null
   filterLocationId?: number | null
   onAvailableLocations?: (locations: [number, string][]) => void
+  /** Manual single-day mode (tab-bar toggle): swaps the week grid for the
+   *  mobile day-picker layout on any viewport width. */
+  dayView?: boolean
 }) {
   const {
     client, boxesId, scheduleKey, onInviteFriend,
@@ -327,7 +330,7 @@ export function WeeklySchedulePage(props: {
         </button>
       </div >
 
-      <div className={weeklyScheduleStyles.weekGrid}>
+      <div className={props.dayView ? `${weeklyScheduleStyles.weekGrid} ${weeklyScheduleStyles.weekGridHidden}` : weeklyScheduleStyles.weekGrid}>
         {weekDays.map((d) => {
           const dayLessons = lessonsByDay[d.key] ?? []
           return (
@@ -359,7 +362,7 @@ export function WeeklySchedulePage(props: {
         })}
       </div >
 
-      <div className={weeklyScheduleStyles.mobileSchedule} ref={swipeRef}>
+      <div className={props.dayView ? `${weeklyScheduleStyles.mobileSchedule} ${weeklyScheduleStyles.mobileScheduleVisible}` : weeklyScheduleStyles.mobileSchedule} ref={swipeRef}>
         <div className={weeklyScheduleStyles.mobileDayPicker}>
           {weekDays.map((d, i) => {
             const isSelected = d.key === selectedDayKey

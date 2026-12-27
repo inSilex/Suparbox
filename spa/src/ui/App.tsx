@@ -20,6 +20,7 @@ import { useToast } from './Toasts'
 import { Footer } from './Footer'
 import { setupAlarm, deleteAlarm } from '../hooks/useAlarms'
 import { detectPlatform, alarmBlockerFor } from '../lib/platform'
+import { loadScheduleView, saveScheduleView, type ScheduleView } from '../lib/scheduleView'
 import { InstallDialog } from './InstallDialog'
 import { deleteAutoSignupLesson, getAlarmUuid, deleteAlarmUuid, saveAlarmUuid, saveAutoSignupLesson, getAutoSignupAttempts, getAutoSignupLessons, getDb, type AutoSignupEntry, type AutoSignupAttempt } from '../services/syncStorage'
 import { AutoSignupResultModal } from './AutoSignupResultModal'
@@ -98,6 +99,14 @@ function AppInner() {
   } = auth
 
   const [activeTab, setActiveTab] = useState<AppTab>('schedule')
+  // Week grid vs. single-day picker layout — a persisted user choice (the
+  // tab-bar toggle), not viewport-driven; phones always use the day layout.
+  const [scheduleView, setScheduleView] = useState<ScheduleView>(() => loadScheduleView())
+  const handleScheduleViewToggle = () => {
+    const next: ScheduleView = scheduleView === 'week' ? 'day' : 'week'
+    setScheduleView(next)
+    saveScheduleView(next)
+  }
   const [scheduleLoading, setScheduleLoading] = useState(true)
   const [syncCompleteAt, setSyncCompleteAt] = useState<number | null>(null)
   const [scheduleKey, setScheduleKey] = useState(0)
@@ -630,6 +639,8 @@ function AppInner() {
             fetchUserClasses={async (id) => bookings.fetchUserClasses(id)}
             syncCompleteAt={syncCompleteAt}
             inviteCount={invitations.scheduleInvitations.length || undefined}
+            scheduleView={scheduleView}
+            onScheduleViewToggle={handleScheduleViewToggle}
           />
 
           <div className={activeTab === 'schedule' ? '' : layoutStyles.hiddenTab}>
@@ -655,6 +666,7 @@ function AppInner() {
               selectedLocationId={selectedLocationId}
               filterLocationId={filterLocationId}
               onAvailableLocations={(locs) => setAvailableLocations(locs)}
+              dayView={scheduleView === 'day'}
             />
           </div>
 

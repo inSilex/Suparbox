@@ -57,3 +57,36 @@ describe('AppTabBar theme toggle', () => {
     expect(screen.getByRole('button', { name: /switch to light theme/i })).toBeInTheDocument()
   })
 })
+
+describe('AppTabBar schedule view toggle', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    vi.unstubAllGlobals()
+  })
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('appears only while the Schedule tab is active', () => {
+    const { rerender } = render(
+      <AppTabBar {...baseProps} scheduleView="week" onScheduleViewToggle={() => {}} />
+    )
+    expect(screen.getByRole('button', { name: /show one day at a time/i })).toBeInTheDocument()
+    rerender(
+      <AppTabBar {...baseProps} activeTab="bookings" scheduleView="week" onScheduleViewToggle={() => {}} />
+    )
+    expect(screen.queryByRole('button', { name: /show one day at a time/i })).not.toBeInTheDocument()
+  })
+
+  it('is absent without view wiring', () => {
+    render(<AppTabBar {...baseProps} />)
+    expect(screen.queryByRole('button', { name: /show one day|show the full week/i })).not.toBeInTheDocument()
+  })
+
+  it('fires the toggle callback and labels the action it performs', () => {
+    const onToggle = vi.fn()
+    render(<AppTabBar {...baseProps} scheduleView="day" onScheduleViewToggle={onToggle} />)
+    fireEvent.click(screen.getByRole('button', { name: /show the full week/i }))
+    expect(onToggle).toHaveBeenCalledTimes(1)
+  })
+})

@@ -76,6 +76,17 @@ describe('WeeklySchedulePage — data states', () => {
     expect(within(g).getByText('Past Class')).toBeInTheDocument()
   })
 
+  it('dayView prop swaps the week grid for the single-day layout', async () => {
+    const fake = new FakeArbox([fx.joinable({ time: '07:00' })])
+    const { container } = renderPage(fake, { dayView: true })
+    const gridEl = container.querySelector<HTMLElement>('[class*="weekGrid"]')
+    const mobile = container.querySelector<HTMLElement>('[class*="mobileSchedule"]')
+    expect(gridEl?.className).toContain('weekGridHidden')
+    expect(mobile?.className).toContain('mobileScheduleVisible')
+    // The day-picker layout carries the lessons.
+    expect(await within(mobile!).findByText('Joinable Class')).toBeInTheDocument()
+  })
+
   it('surfaces schedule fetch failures through the onError toast channel', async () => {
     const fake = new FakeArbox([])
     fake.scheduleBetweenDates.mockRejectedValue({ status: 500, url: 'https://mock.local/x' })

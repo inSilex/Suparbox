@@ -47,6 +47,9 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
+  /* Query container: lesson rows react to the actual column width, not the
+     viewport — narrow columns stack their actions regardless of device. */
+  container: day-col / inline-size;
 }
 
 .dayHeader {
@@ -172,6 +175,22 @@
   justify-content: center;
 }
 
+/* Narrow day columns (iPad-ish widths, narrow windows, split screen): the
+   fixed 92px actions column would squeeze the info panel to nothing. Stack
+   the actions below the info instead — the info takes the full cell width,
+   buttons stretch with it. Side-by-side only makes sense when the column is
+   genuinely wide (info ≥ ~80px beside 92px of buttons + gaps + padding). */
+@container day-col (max-width: 200px) {
+  .lessonRow {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .lessonActions {
+    width: 100%;
+  }
+}
+
 /* Friend Avatars */
 .friendAvatars {
   display: inline-flex;
@@ -253,6 +272,37 @@
   }
   .mobileSchedule {
     display: block;
+  }
+}
+
+/* Manual single-day mode — the toggle beside the theme switch swaps in the
+   mobile day-picker layout on any viewport (useful when week columns get
+   cramped, e.g. iPad or a narrow window). Centered and width-limited so the
+   day column reads as intentional on wide screens. Phones already force the
+   day layout via the media query above, and the toggle is hidden there. */
+.weekGridHidden {
+  display: none;
+}
+
+.mobileScheduleVisible {
+  display: block;
+  max-width: 640px;
+  margin: 0 auto;
+}
+
+/* On roomy screens (≥1489px: 7 × 200px columns + 6 × 8px gaps + 2 × 20px
+   page padding — where the columns reach the 200px stacking threshold and
+   the tab-bar toggle is hidden, see .viewToggleBtn in tabs.module.css) the
+   week grid wins even if the persisted preference asks for the single-day
+   layout, so widening the window always restores the side-by-side grid and
+   narrowing it again brings the preference back. */
+@media (min-width: 1489px) {
+  .weekGridHidden {
+    display: grid;
+  }
+
+  .mobileScheduleVisible {
+    display: none;
   }
 }
 

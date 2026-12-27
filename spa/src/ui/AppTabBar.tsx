@@ -5,6 +5,7 @@ import {
   applyThemeMode, getInitialThemeMode, saveThemeMode, themeModeLabel, toggleThemeMode,
   type ThemeMode,
 } from '../lib/theme'
+import { scheduleViewLabel, type ScheduleView } from '../lib/scheduleView'
 
 export type AppTab = 'schedule' | 'bookings' | 'connections' | 'news'
 
@@ -16,6 +17,9 @@ interface AppTabBarProps {
   fetchUserClasses: (id: number) => Promise<ArboxLesson[]>
   syncCompleteAt?: number | null
   inviteCount?: number
+  /** Current schedule layout; the toggle (Schedule tab only) flips week <-> single-day. */
+  scheduleView?: ScheduleView
+  onScheduleViewToggle?: () => void
 }
 
 /** Icon for the current theme mode: sun = light, moon = dark. */
@@ -46,6 +50,31 @@ function ThemeIcon({ mode }: { mode: ThemeMode }) {
   )
 }
 
+/** Icon for the schedule view toggle, mirroring the theme icon's convention:
+ *  it shows the CURRENT view — columns for the week grid, a single column
+ *  for the one-day layout. */
+function ScheduleViewIcon({ view }: { view: ScheduleView }) {
+  const svgProps = {
+    width: 16, height: 16, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor',
+    strokeWidth: 2, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true,
+  }
+  if (view === 'week') {
+    return (
+      <svg {...svgProps}>
+        <rect x="3" y="3" width="18" height="18" rx="2" />
+        <line x1="9" y1="3" x2="9" y2="21" />
+        <line x1="15" y1="3" x2="15" y2="21" />
+      </svg>
+    )
+  }
+  return (
+    <svg {...svgProps}>
+      <rect x="3" y="3" width="18" height="18" rx="2" />
+      <rect x="9.5" y="6.5" width="5" height="11" rx="1" fill="currentColor" stroke="none" />
+    </svg>
+  )
+}
+
 export function AppTabBar({ 
   activeTab, 
   setActiveTab, 
@@ -53,7 +82,9 @@ export function AppTabBar({
   boxesId, 
   fetchUserClasses,
   syncCompleteAt,
-  inviteCount
+  inviteCount,
+  scheduleView,
+  onScheduleViewToggle
 }: AppTabBarProps) {
   const showCheck = syncCompleteAt && (Date.now() - syncCompleteAt < 5000)
 
@@ -144,6 +175,16 @@ export function AppTabBar({
                 </svg>
               </div>
             </>
+          )}
+          {activeTab === 'schedule' && scheduleView && onScheduleViewToggle && (
+            <button
+              className={`${tabBarStyles.themeToggleBtn} ${tabBarStyles.viewToggleBtn}`}
+              onClick={onScheduleViewToggle}
+              aria-label={scheduleViewLabel(scheduleView)}
+              title={scheduleViewLabel(scheduleView)}
+            >
+              <ScheduleViewIcon view={scheduleView} />
+            </button>
           )}
           <button
             className={tabBarStyles.themeToggleBtn}
