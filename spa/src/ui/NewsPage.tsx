@@ -60,7 +60,11 @@ export function NewsPage(props: {
   }
 
   if (messages.length === 0 && invitations.length === 0 && friendRequests.length === 0) {
-    return null
+    return (
+      <div style={{ maxWidth: 720, margin: '0 auto', padding: '16px 24px' }}>
+        <div style={{ textAlign: 'center', padding: 24, opacity: 0.5 }}>No news</div>
+      </div>
+    )
   }
 
   const friendIds = getFriendIds()

@@ -78,9 +78,9 @@ function renderNews(props: Record<string, unknown> = {}) {
 }
 
 describe('NewsPage — visibility states', () => {
-  it('renders nothing when there are no messages and no invitations', () => {
-    const { container } = renderNews()
-    expect(container.innerHTML).toBe('')
+  it('shows a "No news" message when there are no messages and no invitations', () => {
+    renderNews()
+    expect(screen.getByText('No news')).toBeInTheDocument()
   })
 
   it('shows news items with subject and club', () => {
