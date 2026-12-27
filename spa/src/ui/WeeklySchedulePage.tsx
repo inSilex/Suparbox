@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, useRef } from 'react'
 import type { ArboxLesson, ArboxBetweenDatesResponse, ArboxApiError, ArboxMembership, ArboxFriendConnection } from '../api/arbox'
-import { toISODateLocalKey, weekRangeIso, startOfWeekLocal, addDaysLocal, formatMonthDay, formatDayShort, formatTime } from './WeekUtils'
+import { toISODateLocalKey, weekRangeIso, startOfWeekLocal, addDaysLocal, formatMonthDay, formatDayShort, formatTime, formatLessonDateTime } from './WeekUtils'
+import { ConfirmDialog } from './ConfirmDialog'
 import { coachFullName, boxLabel, bookingsLabel, waitlistLabel, isLessonPast, isRegistrationEnabled } from './lessonUtils'
 import { FriendInviteModal } from './FriendInviteModal'
 import { createErrorHandler } from './AppErrorDisplay'
@@ -270,6 +271,10 @@ export function WeeklySchedulePage(props: {
     }
   }
 
+  // Leaving goes through a confirmation dialog — it's destructive and can
+  // run up against the studio's cancellation window.
+  const [leaveTarget, setLeaveTarget] = useState<ArboxLesson | null>(null)
+
   async function handleUnsubscribe(l: ArboxLesson) {
     if (typeof l.user_booked !== 'number') return
     setActionBusy((b) => ({ ...b, [l.id]: 'unsubbing' }))
@@ -350,7 +355,7 @@ export function WeeklySchedulePage(props: {
                   const regDisabled = !isRegistrationEnabled(l)
                   const isHighlighted = highlightedLessonIds.has(l.id)
                   return (
-                    <LessonCard key={`${l.id}-${l.time}-${l.date}`} lesson={l} isPast={past} booked={booked} onStandby={onStandby} standbyPos={standbyPos} busy={actionBusy[l.id]} boxLabel={boxLabel(l)} coachName={coachFullName(l)} bookingsLabel={bookingsLabel(l)} waitlistLabel={waitlistLabel(l)} hasFriends={!!(friends && friends.length > 0)} friendIds={friendIds} isRegistrationDisabled={regDisabled} isInAutoSignup={props.autoSignupSet?.has(l.id)} onToggleAutoSignup={() => props.onAutoSignupToggle?.(l)} onOpenInvite={() => setInviteLesson(l)} onSubscribe={() => handleSubscribe(l)} onUnsubscribe={() => handleUnsubscribe(l)} onJoinStandby={() => handleJoinStandby(l)} onLeaveStandby={() => handleLeaveStandby(l)} rootClassName={`${weeklyScheduleStyles.lessonRow} ${past ? weeklyScheduleStyles.lessonRowPast : ''} ${booked ? weeklyScheduleStyles.lessonRowBooked : ''} ${onStandby ? weeklyScheduleStyles.lessonRowStandby : ''} ${isHighlighted ? weeklyScheduleStyles.lessonHighlight : ''} ${regDisabled ? weeklyScheduleStyles.lessonRowDisabled : ''}`} />
+                    <LessonCard key={`${l.id}-${l.time}-${l.date}`} lesson={l} isPast={past} booked={booked} onStandby={onStandby} standbyPos={standbyPos} busy={actionBusy[l.id]} boxLabel={boxLabel(l)} coachName={coachFullName(l)} bookingsLabel={bookingsLabel(l)} waitlistLabel={waitlistLabel(l)} hasFriends={!!(friends && friends.length > 0)} friendIds={friendIds} isRegistrationDisabled={regDisabled} isInAutoSignup={props.autoSignupSet?.has(l.id)} onToggleAutoSignup={() => props.onAutoSignupToggle?.(l)} onOpenInvite={() => setInviteLesson(l)} onSubscribe={() => handleSubscribe(l)} onUnsubscribe={() => setLeaveTarget(l)} onJoinStandby={() => handleJoinStandby(l)} onLeaveStandby={() => handleLeaveStandby(l)} rootClassName={`${weeklyScheduleStyles.lessonRow} ${past ? weeklyScheduleStyles.lessonRowPast : ''} ${booked ? weeklyScheduleStyles.lessonRowBooked : ''} ${onStandby ? weeklyScheduleStyles.lessonRowStandby : ''} ${isHighlighted ? weeklyScheduleStyles.lessonHighlight : ''} ${regDisabled ? weeklyScheduleStyles.lessonRowDisabled : ''}`} />
                   )
                 })}
                 {!loading && dayLessons.length === 0 && (
@@ -419,7 +424,7 @@ export function WeeklySchedulePage(props: {
                             standbyPos={standbyPos}
                             onOpenInvite={() => setInviteLesson(l)}
                             onSubscribe={() => handleSubscribe(l)}
-                            onUnsubscribe={() => handleUnsubscribe(l)}
+                            onUnsubscribe={() => setLeaveTarget(l)}
                             onJoinStandby={() => handleJoinStandby(l)}
                             onLeaveStandby={() => handleLeaveStandby(l)}
                             busy={actionBusy[l.id]}
@@ -452,6 +457,20 @@ export function WeeklySchedulePage(props: {
             setInviteLesson(null)
           }}
           onClose={() => setInviteLesson(null)}
+        />
+      )}
+
+      {leaveTarget && (
+        <ConfirmDialog
+          title="Leave lesson?"
+          body={<>Leave <strong>{boxLabel(leaveTarget)}</strong> on {formatLessonDateTime(leaveTarget.date, leaveTarget.time)}?</>}
+          confirmLabel="Leave"
+          onConfirm={() => {
+            const l = leaveTarget
+            setLeaveTarget(null)
+            handleUnsubscribe(l)
+          }}
+          onClose={() => setLeaveTarget(null)}
         />
       )}
     </div >

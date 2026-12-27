@@ -2,6 +2,8 @@ import { useState, useMemo } from 'react'
 import type { ArboxLesson, ArboxFriendConnection } from '../api/arbox'
 import { FriendAvatars } from './FriendAvatars'
 import { FriendInviteModal } from './FriendInviteModal'
+import { ConfirmDialog } from './ConfirmDialog'
+import { formatLessonDateTime } from './WeekUtils'
 import layoutStyles from '../styles/layout.module.css'
 import bookingsStyles from '../styles/bookings.module.css'
 import componentStyles from '../styles/components.module.css'
@@ -32,6 +34,7 @@ export function BookingsPage(props: {
 
   const [showHistory, setShowHistory] = useState(false)
   const [inviteOpenLessonId, setInviteOpenLessonId] = useState<number | null>(null)
+  const [leaveTarget, setLeaveTarget] = useState<ArboxLesson | null>(null)
   const inviteOpenLesson = lessons.find((l) => l.id === inviteOpenLessonId) || null
 
   const friendIds = useMemo(() => {
@@ -146,7 +149,7 @@ export function BookingsPage(props: {
                       <button
                         className={`${componentStyles.btn} ${bookingsStyles.bookingActionBtn} ${bookingsStyles.btnUnsubscribe}`}
                         disabled={actionBusy?.[l.id]}
-                        onClick={() => onUnsubscribe(l)}
+                        onClick={() => setLeaveTarget(l)}
                       >
                         {actionBusy?.[l.id] ? 'Leaving…' : (
                           <>
@@ -273,6 +276,20 @@ export function BookingsPage(props: {
             setInviteOpenLessonId(null)
           }}
           onClose={() => setInviteOpenLessonId(null)}
+        />
+      )}
+
+      {leaveTarget && (
+        <ConfirmDialog
+          title="Leave lesson?"
+          body={<>Leave <strong>{leaveTarget.box_categories?.name || 'Class'}</strong> on {formatLessonDateTime(leaveTarget.date, leaveTarget.time)}?</>}
+          confirmLabel="Leave"
+          onConfirm={() => {
+            const l = leaveTarget
+            setLeaveTarget(null)
+            onUnsubscribe?.(l)
+          }}
+          onClose={() => setLeaveTarget(null)}
         />
       )}
     </div >

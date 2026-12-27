@@ -174,6 +174,10 @@ describe('WeeklySchedulePage — interactions', () => {
 
     await userEvent.click(within(rowIn(g, 'Booked Class')).getByRole('button', { name: 'Leave' }))
 
+    // the confirmation dialog sits in front; its Leave confirms
+    const dialog = screen.getByRole('dialog')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Leave' }))
+
     await waitFor(() => {
       // real-API semantics: schedule_user_id is the user_booked value
       expect(fake.unsubscribeFromLesson).toHaveBeenCalledWith({ schedule_user_id: 501003, schedule_id: 1003 })
@@ -200,6 +204,9 @@ describe('WeeklySchedulePage — interactions', () => {
 
     await userEvent.click(within(rowIn(g, 'Booked Class')).getByRole('button', { name: 'Leave' }))
 
+    const dialog = screen.getByRole('dialog')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Leave' }))
+
     await waitFor(() => {
       expect(onError).toHaveBeenCalledWith(
         'Too late to cancel. Please contact the studio.',
@@ -207,6 +214,17 @@ describe('WeeklySchedulePage — interactions', () => {
       )
     })
     expect(onFeedback).not.toHaveBeenCalled()
+  })
+
+  it('cancelling the leave dialog does not unsubscribe', async () => {
+    const fake = new FakeArbox([fx.booked()])
+    const { container } = renderPage(fake)
+    const g = grid(container)
+    await within(g).findByText('Booked Class')
+    await userEvent.click(within(rowIn(g, 'Booked Class')).getByRole('button', { name: 'Leave' }))
+    const dialog = screen.getByRole('dialog')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    expect(fake.unsubscribeFromLesson).not.toHaveBeenCalled()
   })
 
   it('Waitlist on a full lesson joins standby and shows Pending', async () => {

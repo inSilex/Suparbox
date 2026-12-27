@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { BookingsPage } from '../BookingsPage'
 import * as fx from '../../test/fixtures'
@@ -47,7 +47,20 @@ describe('BookingsPage — list states', () => {
     const l = fx.booked({ id: 4004, box_categories: { name: 'Leave Me' } })
     const { onUnsubscribe } = renderBookings({ lessons: [l] })
     await userEvent.click(screen.getByRole('button', { name: 'Leave' }))
+    // the confirmation dialog sits in front; its Leave confirms
+    const dialog = screen.getByRole('dialog')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Leave' }))
     expect(onUnsubscribe).toHaveBeenCalledWith(expect.objectContaining({ id: 4004 }))
+  })
+
+  it('cancelling the leave dialog calls nothing', async () => {
+    const l = fx.booked({ id: 4005, box_categories: { name: 'Staying Put' } })
+    const { onUnsubscribe } = renderBookings({ lessons: [l] })
+    await userEvent.click(screen.getByRole('button', { name: 'Leave' }))
+    const dialog = screen.getByRole('dialog')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    expect(onUnsubscribe).not.toHaveBeenCalled()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('busy lesson shows Leaving… and is disabled', () => {
