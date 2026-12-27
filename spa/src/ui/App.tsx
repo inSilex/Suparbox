@@ -23,6 +23,7 @@ import { setupAlarm, deleteAlarm } from '../hooks/useAlarms'
 import { detectPlatform, alarmBlockerFor } from '../lib/platform'
 import { loadScheduleView, saveScheduleView, type ScheduleView } from '../lib/scheduleView'
 import { InstallDialog } from './InstallDialog'
+import { NotifyPermissionDialog } from './NotifyPermissionDialog'
 import { deleteAutoSignupLesson, getAlarmUuid, deleteAlarmUuid, saveAlarmUuid, saveAutoSignupLesson, getAutoSignupAttempts, getAutoSignupLessons, getDb, type AutoSignupEntry, type AutoSignupAttempt } from '../services/syncStorage'
 import { AutoSignupResultModal } from './AutoSignupResultModal'
 import { getFilterLocationId, saveFilterLocationId } from './storage'
@@ -113,6 +114,8 @@ function AppInner() {
   const [scheduleKey, setScheduleKey] = useState(0)
   const [autoSignupLessons, setAutoSignupLessons] = useState<Map<number, AutoSignupEntry>>(new Map())
   const [installDialogOpen, setInstallDialogOpen] = useState(false)
+  // Lesson whose alarm is waiting on the notify-permission explainer dialog.
+  const [alarmAskLesson, setAlarmAskLesson] = useState<ArboxLesson | null>(null)
   const [pendingAutoSignupAttempts, setPendingAutoSignupAttempts] = useState<AutoSignupAttempt[]>([])
   const [availableLocations, setAvailableLocations] = useState<[number, string][]>([])
   const [filterLocationId, setFilterLocationId] = useState<number | null>(() => getFilterLocationId())
@@ -261,38 +264,59 @@ function AppInner() {
         return
       }
 
-      if (typeof Notification !== 'undefined' && Notification.permission !== 'granted') {
+      // First click on a lesson: fire the browser's native prompt and show
+      // the explainer together; the dialog dismisses as soon as the user
+      // answers the prompt.
+      if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
+        setAlarmAskLesson(lesson)
         const permission = await Notification.requestPermission()
+        setAlarmAskLesson(null)
         if (permission !== 'granted') {
           showToast('error', 'Notifications are blocked.', 'Allow notifications for this site in your browser settings, then try again.')
           return
         }
       }
+      await finishAutoSignup(lesson)
+    }
+  }
 
-      try {
-        const subscription = await registration!.pushManager.subscribe({
-          userVisibleOnly: true,
-          applicationServerKey: import.meta.env.VITE_VAPID_PUBLIC_KEY || null
-        });
-        console.log("subscription: ", subscription)
-
-        if (profile?.id && selectedMembershipId) {
-          const result = await setupAlarm(lesson, selectedMembershipId, subscription as any).catch(() => ({ success: false } as const))
-          if (!result.success || !result.uuid) {
-            const entry: AutoSignupEntry = { lesson, membership_id: selectedMembershipId, alarm_time: '' }
-            setAutoSignupLessons(prev => new Map([...prev, [lesson.id, entry]]))
-            await saveAutoSignupLesson(entry)
-          } else {
-            saveAlarmUuid(lesson.id, result.uuid)
-            const entry: AutoSignupEntry = { lesson, membership_id: selectedMembershipId, alarm_time: result.alarm_time! }
-            setAutoSignupLessons(prev => new Map([...prev, [lesson.id, entry]]))
-            await saveAutoSignupLesson(entry)
-          }
-        }
-      } catch (err) {
-        console.error('[App] failed to set up alarm:', err)
-        showToast('error', 'Couldn’t turn on the alarm.', err instanceof Error ? err.message : undefined)
+  /** Permission gate + push subscription + alarm registration. Runs directly
+   *  when permission is already decided, or after the explainer dialog. */
+  async function finishAutoSignup(lesson: ArboxLesson) {
+    const registration = typeof navigator !== 'undefined' && 'serviceWorker' in navigator
+      ? (window.__swRegistration ?? await navigator.serviceWorker.getRegistration())
+      : undefined
+    if (typeof Notification !== 'undefined' && Notification.permission !== 'granted') {
+      const permission = await Notification.requestPermission()
+      if (permission !== 'granted') {
+        showToast('error', 'Notifications are blocked.', 'Allow notifications for this site in your browser settings, then try again.')
+        return
       }
+    }
+
+    try {
+      const subscription = await registration!.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: import.meta.env.VITE_VAPID_PUBLIC_KEY || null
+      });
+      console.log("subscription: ", subscription)
+
+      if (profile?.id && selectedMembershipId) {
+        const result = await setupAlarm(lesson, selectedMembershipId, subscription as any).catch(() => ({ success: false } as const))
+        if (!result.success || !result.uuid) {
+          const entry: AutoSignupEntry = { lesson, membership_id: selectedMembershipId, alarm_time: '' }
+          setAutoSignupLessons(prev => new Map([...prev, [lesson.id, entry]]))
+          await saveAutoSignupLesson(entry)
+        } else {
+          saveAlarmUuid(lesson.id, result.uuid)
+          const entry: AutoSignupEntry = { lesson, membership_id: selectedMembershipId, alarm_time: result.alarm_time! }
+          setAutoSignupLessons(prev => new Map([...prev, [lesson.id, entry]]))
+          await saveAutoSignupLesson(entry)
+        }
+      }
+    } catch (err) {
+      console.error('[App] failed to set up alarm:', err)
+      showToast('error', 'Couldn’t turn on the alarm.', err instanceof Error ? err.message : undefined)
     }
   }
 
@@ -601,13 +625,19 @@ function AppInner() {
 
   const installFooterProps = { canOfferInstall: install.canOfferInstall, onOpenDialog: () => setInstallDialogOpen(true) }
   const installDialog = (
-    <InstallDialog
-      open={installDialogOpen}
-      onClose={() => setInstallDialogOpen(false)}
-      promptAvailable={!!install.prompt}
-      onInstall={install.install}
-      platform={install.platform}
-    />
+    <>
+      <InstallDialog
+        open={installDialogOpen}
+        onClose={() => setInstallDialogOpen(false)}
+        promptAvailable={!!install.prompt}
+        onInstall={install.install}
+        platform={install.platform}
+      />
+      <NotifyPermissionDialog
+        open={!!alarmAskLesson}
+        onClose={() => setAlarmAskLesson(null)}
+      />
+    </>
   )
 
   if (booting || retrying) {
