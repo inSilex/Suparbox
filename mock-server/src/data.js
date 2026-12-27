@@ -16,7 +16,17 @@ const LOCATIONS = [
   { id: 2, name: 'Suparbox North', address: '48 HaYarkon Blvd.', city: 'Haifa', country: 'IL', phone: '+972-4-5555555', email: 'north@suparbox.mock', website: null, cloudinary_image: null, external_url_id: null },
 ]
 
+// Array order matters: the SPA defaults its selection to the first active
+// membership, so the quota-carrying plan comes first — that's what makes
+// the profile bubble's monthly-lesson line visible on a fresh load.
 const MEMBERSHIPS = [
+  {
+    // Active plan with a monthly allowance — carries the quota fields in
+    // the feed's memberships section (see buildFeed below), as the real
+    // API does (HAR 2026-11-29 / 2026-12-13).
+    id: 7003, user_fk: 42, box_fk: 1, active: 1, mt_type: 'plan', start: null, end: null,
+    membership_types: { id: 3, name: 'Monthly 8', type: 'plan', show_in_app: 1 },
+  },
   {
     id: 7001, user_fk: 42, box_fk: 1, active: 1, mt_type: 'unlimited', start: null, end: null,
     membership_types: { id: 1, name: 'Unlimited', type: 'unlimited', show_in_app: 1 },
@@ -404,6 +414,9 @@ export function buildProfile() {
 export function buildFeed(lessons) {
   const now = new Date()
   const dayMs = 24 * 60 * 60 * 1000
+  // Current calendar month — the window the feed's quota fields describe.
+  const monthStart = toDateString(new Date(now.getFullYear(), now.getMonth(), 1))
+  const monthEnd = toDateString(new Date(now.getFullYear(), now.getMonth() + 1, 0))
 
   const boxMessage = [
     {
@@ -493,6 +506,31 @@ export function buildFeed(lessons) {
     hokRefusal: [],
     topPriority: { items: topPriorityItems },
     notifications: { settings: { dots: false, cardType: 'single' }, items: notificationsItems },
+    // Monthly lesson quota, as the real API returns it (HAR 2026-11-29 /
+    // 2026-12-13): frequencyDetails = the current month's window and the
+    // plan's allowance, leftUnit = what's left in it, displayedEndDate =
+    // the window end. The unlimited membership has no quota fields, so
+    // the bubble hides the block for it.
+    memberships: {
+      settings: { dots: false, cardType: 'single' },
+      items: [
+        {
+          id: 7003, user_fk: 42, box_fk: 1, active: 1, mt_type: 'plan',
+          sessions_on_purchase: null, sessions_left: null, start: null, end: null,
+          displayedEndDate: monthEnd,
+          frequencyDetails: { start: monthStart, end: monthEnd, frequency: 8, total_frequency: 8 },
+          totalSessions: 8,
+          leftUnit: 5,
+          classCounts: { past_schedules: 3, future_schedules: 0, late_cancel_schedules: 0 },
+          membership_types: MEMBERSHIPS.find((m) => m.id === 7003).membership_types,
+        },
+        {
+          id: 7001, user_fk: 42, box_fk: 1, active: 1, mt_type: 'unlimited',
+          sessions_on_purchase: null, sessions_left: null, start: null, end: null,
+          membership_types: MEMBERSHIPS.find((m) => m.id === 7001).membership_types,
+        },
+      ],
+    },
   }
 }
 

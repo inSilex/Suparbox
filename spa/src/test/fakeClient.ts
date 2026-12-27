@@ -90,5 +90,6 @@ export class FakeArbox {
   inviteFriend = vi.fn(async () => 'ok')
   dismissFeedItem = vi.fn(async () => 1)
   feed = vi.fn(async () => ({ boxMessage: [], topPriority: { items: [] } }))
+  translations = vi.fn(async () => ({ hash: 'test', default: {} }))
   logout = vi.fn(async () => undefined)
 }

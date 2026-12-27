@@ -308,6 +308,16 @@ const routes = [
   // --- boxes / memberships ---
   ['GET', /^\/api\/v2\/boxes\/locations$/, () => ({ data: LOCATIONS })],
 
+  // UI wording, fetched by the official app at startup (HAR) and used by
+  // the SPA for the profile bubble's monthly-lesson lines.
+  ['GET', /^\/api\/v2\/translations\/(\w+)$/, () => ({
+    hash: 'mock',
+    default: {
+      screensMembershipCardBookingsLeft: '{{leftUnit}} bookings remaining out of {{totalSessions}}',
+      screensMembershipCardBookingsLeftOnly: 'valid until {{endDate}}',
+    },
+  })],
+
   ['GET', /^\/api\/v2\/boxes\/(\d+)\/memberships\/.+$/, (req, res, { params }) => {
     const boxId = Number(params[0])
     return sendJson(res, 200, { data: MEMBERSHIPS.filter((m) => m.box_fk === boxId) })

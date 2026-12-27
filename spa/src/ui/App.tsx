@@ -14,7 +14,8 @@ import { useSync } from '../hooks/useSync'
 import { useInvitations } from '../hooks/useInvitations'
 import { LoadingOverlay } from './LoadingOverlay'
 import { AppTabBar, type AppTab } from './AppTabBar'
-import type { ArboxLesson, ArboxFeedFriendRequest } from '../api/arbox'
+import type { ArboxLesson, ArboxFeedFriendRequest, ArboxTranslationsResponse } from '../api/arbox'
+import { type MembershipUsageCopy } from '../lib/membershipUsage'
 import { useAppError, ErrorProvider, createErrorHandler } from './AppErrorDisplay'
 import { useToast } from './Toasts'
 import { Footer } from './Footer'
@@ -302,6 +303,31 @@ function AppInner() {
   const bookings = useBookings(profile ? client : null)
   const sync = useSync()
   const invitations = useInvitations(profile ? client : null, selectedMembershipId, showError)
+
+  // The monthly-lesson wording comes from the server's translation
+  // strings, exactly like the official app (HAR: GET /api/v2/translations/
+  // <lang>). The bubble falls back to built-in strings when unavailable.
+  const [membershipCopy, setMembershipCopy] = useState<MembershipUsageCopy>(null)
+  const profileLanguage = profile?.language
+  useEffect(() => {
+    // Wait for the restored session: `client` exists before the tokens are
+    // in memory, and calling earlier would 401 (the endpoint is public on
+    // the real API, but the mock — like most endpoints — checks the token).
+    if (!client || !profileLanguage) return
+    let alive = true
+    client
+      .translations(profileLanguage)
+      .then((res: ArboxTranslationsResponse) => {
+        if (!alive) return
+        const d = res.default ?? {}
+        setMembershipCopy({
+          bookingsLeft: d.screensMembershipCardBookingsLeft ?? null,
+          bookingsLeftOnly: d.screensMembershipCardBookingsLeftOnly ?? null,
+        })
+      })
+      .catch(() => { /* keep the fallback copy */ })
+    return () => { alive = false }
+  }, [client, profileLanguage])
 
   useEffect(() => {
     if (feed.scheduleInvitations.length > 0) {
@@ -629,6 +655,8 @@ function AppInner() {
             selectedFilterLocationId={filterLocationId}
             onFilterLocationChange={handleFilterLocationChange}
             activeTab={activeTab}
+            feedMemberships={feed.feedMemberships}
+            membershipCopy={membershipCopy}
           />
 
           <AppTabBar 

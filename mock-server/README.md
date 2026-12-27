@@ -127,10 +127,11 @@ build without them disables Google Calendar sync in the UI.)
 | POST | `/api/v2/user/deviceToken` | |
 | GET | `/api/v2/messagesCenter/count` | plain-text `75` (matches real API quirk) |
 | GET | `/api/v2/user/profile` | includes `users_boxes`, `friend_connection` |
-| GET | `/api/v2/user/feed` | `boxMessage` + `topPriority.items` (schedule invitation) |
+| GET | `/api/v2/user/feed` | `boxMessage` + `topPriority.items` (schedule invitation) + `memberships` (monthly quota) |
 | DELETE | `/api/v2/user/feed` | dismiss item by id |
 | GET | `/api/v2/boxes/locations` | |
 | GET | `/api/v2/boxes/:id/memberships/...` | |
+| GET | `/api/v2/translations/:lang` | UI wording (monthly-lesson strings for the profile bubble) |
 | POST | `/api/v2/schedule/weekly` | |
 | POST | `/api/v2/schedule/betweenDates` | lessons filtered by date range |
 | POST | `/api/v2/schedule/getUserClasses` | booked lessons, honors `direction` |

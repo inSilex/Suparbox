@@ -4,6 +4,7 @@ import type {
   ArboxBoxMessage,
   ArboxScheduleInvitation,
   ArboxFeedFriendRequest,
+  ArboxMembershipUsage,
 } from '../api/arbox'
 import {
   extractFeedFriendRequests,
@@ -24,6 +25,9 @@ export function useFeed(client: ArboxClient | null, options: UseFeedOptions = {}
   const [dismissedNewsIds, setDismissedNewsIds] = useState<number[]>(() => getSeenMessages())
   const [scheduleInvitations, setScheduleInvitationsState] = useState<ArboxScheduleInvitation[]>([])
   const [friendRequests, setFriendRequests] = useState<ArboxFeedFriendRequest[]>([])
+  // Monthly lesson quota per membership (feed `memberships` section) —
+  // surfaced in the profile bubble; the memberships endpoint lacks it.
+  const [feedMemberships, setFeedMemberships] = useState<ArboxMembershipUsage[]>([])
   const [friendRequestBusy, setFriendRequestBusy] = useState<Set<number>>(new Set())
   // Items considered "new" during this session — the ones that trigger the
   // auto-open of the News tab and the "new" blink animation. Kept in memory so
@@ -101,6 +105,7 @@ export function useFeed(client: ArboxClient | null, options: UseFeedOptions = {}
       setScheduleInvitationsState(invitations)
       const friendReqs = extractFeedFriendRequests(res)
       setFriendRequests(friendReqs)
+      setFeedMemberships((res as any)?.memberships?.items ?? [])
 
       // Freshness bookkeeping:
       // - news is "fresh" when it is neither dismissed nor already notified;
@@ -228,6 +233,7 @@ export function useFeed(client: ArboxClient | null, options: UseFeedOptions = {}
     fetchFeed,
     scheduleInvitations,
     setScheduleInvitationsState,
+    feedMemberships,
     friendRequests,
     friendRequestBusy,
     onAcceptFriendRequest,

@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import layoutStyles from '../styles/layout.module.css'
 import { nextCollapseCount } from '../lib/navCollapse'
+import { usageLines, type MembershipUsageCopy, type MembershipUsageItem } from '../lib/membershipUsage'
 import type { ArboxUserProfile, ArboxMembership, ArboxClubLocation } from '../api/arbox'
 
 export function MenuBar(props: {
@@ -16,6 +17,11 @@ export function MenuBar(props: {
   selectedFilterLocationId?: number | null
   onFilterLocationChange?: (id: number) => void
   activeTab?: string
+  // Monthly lesson quota from the feed's memberships section, plus the
+  // server-provided wording for it (translations endpoint). See
+  // lib/membershipUsage.ts.
+  feedMemberships?: MembershipUsageItem[]
+  membershipCopy?: MembershipUsageCopy
 }) {
   const [showMemberships, setShowMemberships] = useState(false)
   const [showLocations, setShowLocations] = useState(false)
@@ -32,6 +38,11 @@ export function MenuBar(props: {
     ? props.filterLocations?.find(([id]) => id === props.selectedFilterLocationId)?.[1] || 'Filter'
     : 'All'
   const profileName = props.profile?.first_name
+
+  // The quota line follows the selected membership; fall back to the
+  // first feed item when nothing is selected.
+  const usageItem = props.feedMemberships?.find(m => m.id === props.selectedMembershipId) ?? props.feedMemberships?.[0] ?? null
+  const usage = usageLines(usageItem, props.membershipCopy)
 
   // Collapsible elements in render order. Collapsing eats from the right
   // end, so the membership selector goes icon-only first, then the
@@ -201,9 +212,15 @@ export function MenuBar(props: {
                 <span className={`${layoutStyles.navBtnLabel} ${isCollapsed('profile') ? layoutStyles.navBtnLabelCollapsed : ''}`} data-collapse-label>{profileName}</span>
               </button>
               {showProfile && (
-                <div className={`${layoutStyles.navDropdown} ${layoutStyles.navDropdownRight}`}>
+                <div className={`${layoutStyles.navDropdown} ${layoutStyles.navDropdownRight} ${layoutStyles.profileBubble}`}>
                   <div className={layoutStyles.profileBubbleName}>{profileName}</div>
                   <div className={layoutStyles.profileBubbleEmail}>{props.profile.email}</div>
+                  {(usage.primary || usage.secondary) && (
+                    <div className={layoutStyles.profileBubbleUsage}>
+                      {usage.primary && <div className={layoutStyles.profileBubbleUsagePrimary}>{usage.primary}</div>}
+                      {usage.secondary && <div className={layoutStyles.profileBubbleUsageSecondary}>{usage.secondary}</div>}
+                    </div>
+                  )}
                 </div>
               )}
             </div>

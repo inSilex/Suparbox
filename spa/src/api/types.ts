@@ -120,6 +120,39 @@ export type ArboxMembershipsResponse = {
     data: ArboxMembership[]
 }
 
+// One membership item from the feed's `memberships` section (HAR
+// 2026-11-29 / 2026-12-13). The memberships endpoint itself does NOT
+// carry the monthly quota fields — they only arrive with the feed.
+export type ArboxMembershipUsage = {
+    id: number
+    leftUnit?: number | null
+    totalSessions?: number | null
+    displayedEndDate?: string | null
+    frequencyDetails?: {
+        start?: string | null
+        end?: string | null
+        frequency?: number | null
+        total_frequency?: number | null
+        [k: string]: unknown
+    } | null
+    classCounts?: {
+        past_schedules?: number | null
+        future_schedules?: number | null
+        late_cancel_schedules?: number | null
+        [k: string]: unknown
+    } | null
+    [k: string]: unknown
+}
+
+// GET /api/v2/translations/<lang> — the official app fetches its UI
+// wording from here at startup (HAR); the string namespaces are plain
+// key/value maps.
+export type ArboxTranslationsResponse = {
+    hash?: string
+    default?: Record<string, string>
+    [k: string]: unknown
+}
+
 export type ArboxProfileResponse = {
     data: ArboxUserProfile
 }
@@ -296,6 +329,11 @@ export type ArboxFeedResponse = {
     notifications?: ArboxFeedSection | null
     bookings?: ArboxFeedSection | null
     logbook?: ArboxFeedSection | null
+    memberships?: {
+        settings?: { dots?: boolean; cardType?: string; [k: string]: unknown }
+        items?: ArboxMembershipUsage[]
+        [k: string]: unknown
+    } | null
     [k: string]: unknown
 }
 

@@ -1,7 +1,9 @@
 import { describe, it, expect, vi } from 'vitest'
+import { type ComponentProps } from 'react'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { MenuBar } from '../MenuBar'
 import type { ArboxUserProfile, ArboxMembership, ArboxClubLocation } from '../../api/arbox'
+import type { MembershipUsageItem } from '../../lib/membershipUsage'
 
 const profile: ArboxUserProfile = {
   id: 1,
@@ -24,7 +26,11 @@ const memberships: ArboxMembership[] = [
 
 const filterLocations: [number, string][] = [[30, 'Downtown']]
 
-function renderBar() {
+const feedMemberships: MembershipUsageItem[] = [
+  { id: 20, leftUnit: 5, totalSessions: 9, displayedEndDate: '2026-12-31' },
+]
+
+function renderBar(overrides: Partial<ComponentProps<typeof MenuBar>> = {}) {
   return render(
     <MenuBar
       profile={profile}
@@ -39,6 +45,7 @@ function renderBar() {
       selectedFilterLocationId={30}
       onFilterLocationChange={vi.fn()}
       activeTab="schedule"
+      {...overrides}
     />,
   )
 }
@@ -70,6 +77,32 @@ describe('MenuBar', () => {
     fireEvent.click(overlay()!)
     expect(screen.queryByText('maya@example.com')).not.toBeInTheDocument()
     expect(overlay()).not.toBeInTheDocument()
+  })
+
+  it('bubble shows the monthly quota using the server wording', () => {
+    renderBar({
+      feedMemberships,
+      membershipCopy: {
+        bookingsLeft: '{{leftUnit}} bookings remaining out of {{totalSessions}}',
+        bookingsLeftOnly: 'valid until {{endDate}}',
+      },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Maya' }))
+    expect(screen.getByText('5 bookings remaining out of 9')).toBeInTheDocument()
+    expect(screen.getByText('Valid until Dec 31, 2026')).toBeInTheDocument()
+  })
+
+  it('bubble falls back to built-in copy when server wording is unavailable', () => {
+    renderBar({ feedMemberships })
+    fireEvent.click(screen.getByRole('button', { name: 'Maya' }))
+    expect(screen.getByText('5 of 9 lessons left this month')).toBeInTheDocument()
+    expect(screen.getByText('Valid until Dec 31, 2026')).toBeInTheDocument()
+  })
+
+  it('bubble hides the quota block without usage data', () => {
+    renderBar()
+    fireEvent.click(screen.getByRole('button', { name: 'Maya' }))
+    expect(screen.queryByText(/remaining out of|lessons left/)).not.toBeInTheDocument()
   })
 
   it('opening a nav dropdown closes the profile bubble', () => {

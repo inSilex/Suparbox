@@ -16,6 +16,8 @@ import type {
     ArboxScheduleInvitation,
     ArboxFeedResponse,
     ArboxFeedFriendRequest,
+    ArboxMembershipUsage,
+    ArboxTranslationsResponse,
     ArboxApiError
 } from './types'
 
@@ -37,6 +39,8 @@ export type {
     ArboxScheduleInvitation,
     ArboxFeedResponse,
     ArboxFeedFriendRequest,
+    ArboxMembershipUsage,
+    ArboxTranslationsResponse,
     ArboxApiError
 }
 
@@ -222,6 +226,12 @@ export function createArboxClient(cfg: ArboxClientConfig = {}) {
 
         async memberships(boxes_id: number) {
             return requestJson<ArboxMembershipsResponse>(`/api/v2/boxes/${boxes_id}/memberships/1/false`, { method: 'GET' })
+        },
+
+        async translations(lang: string) {
+            // The official app fetches its UI wording from here (HAR);
+            // public endpoint, no membership/box context needed.
+            return requestJson<ArboxTranslationsResponse>(`/api/v2/translations/${lang}`, { method: 'GET' })
         },
 
         async subscribeToLesson(input: { schedule_id: number; membership_user_id: number }) {
