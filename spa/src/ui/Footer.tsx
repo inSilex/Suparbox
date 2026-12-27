@@ -1,9 +1,10 @@
 import layoutStyles from '../styles/layout.module.css'
 
 export interface FooterInstallProps {
-  /** False when running standalone, already installed, dismissed, or on a
-   *  platform with no install path (desktop Safari/Firefox — where push
-   *  works in the tab anyway). */
+  /** False when running standalone, already installed, or on a platform with
+   *  no install path (desktop Safari/Firefox — where push works in the tab
+   *  anyway). Gates only the "Install app" entry: the footer itself always
+   *  renders so the Privacy Policy link is never lost. */
   canOfferInstall: boolean
   /** Opens the platform-aware install dialog (never a direct prompt). */
   onOpenDialog: () => void
@@ -16,8 +17,6 @@ interface FooterProps {
 export function Footer({ install }: FooterProps) {
   const hasGitHub = import.meta.env.VITE_GITHUB_URL
   const hasInstall = !!install?.canOfferInstall
-
-  if (!hasGitHub && !hasInstall) return null
 
   return (
     <footer className={layoutStyles.footer}>

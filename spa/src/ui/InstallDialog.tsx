@@ -5,8 +5,6 @@ import type { PlatformInfo } from '../lib/platform'
 interface InstallDialogProps {
   open: boolean
   onClose: () => void
-  /** "Don't show this again" — hides the passive footer entry point. */
-  onDismiss: () => void
   /** True when Chromium handed us a beforeinstallprompt event we can fire. */
   promptAvailable: boolean
   /** Fires the native install prompt (Chromium only). */
@@ -36,7 +34,7 @@ function Step({ n, children }: { n: number; children: ReactNode }) {
   )
 }
 
-export function InstallDialog({ open, onClose, onDismiss, promptAvailable, onInstall, platform }: InstallDialogProps) {
+export function InstallDialog({ open, onClose, promptAvailable, onInstall, platform }: InstallDialogProps) {
   useEffect(() => {
     if (!open) return
     const onKey = (e: KeyboardEvent) => {
@@ -101,7 +99,11 @@ export function InstallDialog({ open, onClose, onDismiss, promptAvailable, onIns
         </>
       )
     } else {
-      subtitle = 'Your browser hasn’t offered the automatic install yet — you can also do it manually:'
+      // Action-first: never explain the browser's prompt state — the user
+      // clicked install, they just need the steps. (If Chrome fires
+      // beforeinstallprompt while the dialog is open, promptAvailable flips
+      // and this branch silently swaps for the one-click button.)
+      subtitle = 'Add Suparbox to your device straight from your browser menu — it takes a few seconds:'
       body = (
         <ol className={modalStyles.installSteps}>
           <Step n={1}>Open the browser menu <strong>(⋮)</strong></Step>
@@ -148,14 +150,6 @@ export function InstallDialog({ open, onClose, onDismiss, promptAvailable, onIns
         </div>
         <p className={modalStyles.inviteModalSubtitle}>{subtitle}</p>
         <div className={modalStyles.installBody}>{body}</div>
-        <div className={modalStyles.installFooterRow}>
-          <button
-            className={modalStyles.installDismissButton}
-            onClick={() => { onDismiss(); onClose() }}
-          >
-            Don&rsquo;t show this again
-          </button>
-        </div>
       </div>
     </div>
   )

@@ -20,12 +20,10 @@ const IOS_MODERN = platformInfo({ isIOS: true, isChromium: false, iosVersion: '1
 const IOS_OLD = platformInfo({ isIOS: true, isChromium: false, iosVersion: '15.7', iosVersionAtLeast16_4: false })
 
 let onClose: () => void
-let onDismiss: () => void
 let onInstall: () => void
 
 beforeEach(() => {
   onClose = vi.fn(() => {})
-  onDismiss = vi.fn(() => {})
   onInstall = vi.fn(() => {})
 })
 
@@ -34,7 +32,6 @@ function renderDialog(platform: PlatformInfo, props: { open?: boolean; promptAva
     <InstallDialog
       open={props.open ?? true}
       onClose={onClose}
-      onDismiss={onDismiss}
       promptAvailable={props.promptAvailable ?? false}
       onInstall={onInstall}
       platform={platform}
@@ -90,6 +87,9 @@ describe('InstallDialog', () => {
       renderDialog(platformInfo(), { promptAvailable: false })
       expect(screen.queryByRole('button', { name: 'Install' })).not.toBeInTheDocument()
       expect(screen.getByText(/Install app/)).toBeInTheDocument()
+      // No meta commentary about the browser's prompt state — just the steps.
+      expect(screen.queryByText(/automatic install/i)).not.toBeInTheDocument()
+      expect(screen.queryByText(/hasn’t offered/i)).not.toBeInTheDocument()
     })
   })
 
@@ -112,10 +112,8 @@ describe('InstallDialog', () => {
     expect(onClose).toHaveBeenCalledTimes(2)
   })
 
-  it('"Don\u2019t show this again" dismisses and closes', () => {
+  it('offers no permanent-dismiss option — the dialog can always be reopened', () => {
     renderDialog(IOS_MODERN)
-    fireEvent.click(screen.getByText(/Don\u2019t show this again/))
-    expect(onDismiss).toHaveBeenCalledTimes(1)
-    expect(onClose).toHaveBeenCalledTimes(1)
+    expect(screen.queryByText(/show this again/i)).not.toBeInTheDocument()
   })
 })

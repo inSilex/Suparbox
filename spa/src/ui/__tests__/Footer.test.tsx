@@ -17,15 +17,16 @@ describe('Footer', () => {
     expect(onOpenDialog).toHaveBeenCalledTimes(1)
   })
 
-  it('renders nothing when install cannot be offered (and no GitHub URL is set)', () => {
-    // Pre-existing behavior: with no install entry and no GitHub URL the whole
-    // footer — including the Privacy Policy link — is hidden.
-    const { container } = render(<Footer install={{ canOfferInstall: false, onOpenDialog: vi.fn() }} />)
-    expect(container.innerHTML).toBe('')
+  it('renders Privacy Policy even when install cannot be offered', () => {
+    // The install entry is conditional; the footer itself (and the Privacy
+    // Policy link) always renders.
+    render(<Footer install={{ canOfferInstall: false, onOpenDialog: vi.fn() }} />)
+    expect(screen.getByText('Privacy Policy')).toBeInTheDocument()
+    expect(screen.queryByText('Install app')).not.toBeInTheDocument()
   })
 
-  it('renders nothing at all without an install entry or GitHub URL', () => {
-    const { container } = render(<Footer />)
-    expect(container.innerHTML).toBe('')
+  it('renders Privacy Policy without an install entry at all', () => {
+    render(<Footer />)
+    expect(screen.getByText('Privacy Policy')).toBeInTheDocument()
   })
 })

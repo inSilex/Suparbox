@@ -27,7 +27,6 @@ import { getFilterLocationId, saveFilterLocationId } from './storage'
 
 function useInstallPrompt() {
   const [prompt, setPrompt] = useState<BeforeInstallPromptEvent | null>(null)
-  const [dismissed, setDismissed] = useState(false)
   const [installed, setInstalled] = useState(false)
   const platform = useMemo(() => detectPlatform(), [])
 
@@ -51,11 +50,6 @@ function useInstallPrompt() {
     }
   }, [])
 
-  useEffect(() => {
-    const stored = localStorage.getItem('suparbox.installDismissed')
-    if (stored === '1') setDismissed(true)
-  }, [])
-
   function install() {
     if (!prompt) return
     prompt.prompt().catch(() => {})
@@ -68,21 +62,15 @@ function useInstallPrompt() {
     }).finally(() => setPrompt(null))
   }
 
-  function dismiss() {
-    setDismissed(true)
-    localStorage.setItem('suparbox.installDismissed', '1')
-    setPrompt(null)
-  }
-
   // Platforms with an install path: iOS (share-sheet instructions — the only
   // way lesson alarms can work there at all), Chromium (native prompt or menu),
   // Firefox Android (manual add). Desktop Safari/Firefox receive push in the
   // tab without installing, so there's no entry point for them.
   const canOfferInstall =
-    !platform.isStandalone && !installed && !dismissed &&
+    !platform.isStandalone && !installed &&
     (platform.isIOS || platform.isChromium || platform.isFirefoxAndroid)
 
-  return { prompt, dismissed, installed, install, dismiss, platform, canOfferInstall }
+  return { prompt, installed, install, platform, canOfferInstall }
 }
 
 
@@ -581,7 +569,6 @@ function AppInner() {
     <InstallDialog
       open={installDialogOpen}
       onClose={() => setInstallDialogOpen(false)}
-      onDismiss={install.dismiss}
       promptAvailable={!!install.prompt}
       onInstall={install.install}
       platform={install.platform}
