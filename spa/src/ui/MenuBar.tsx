@@ -96,9 +96,21 @@ export function MenuBar(props: {
       const next = nextCollapseCount({ slack, slackIfExpanded, collapsedCount, itemCount: items.length })
       if (next !== null) setCollapsedCount(next)
     }
+    // Publish the topbar's real height as a CSS variable so sticky elements
+    // below it (the tab bar) pin exactly underneath instead of using a
+    // hardcoded offset that drifts whenever the bar's content changes.
+    const topbarEl = inner.parentElement as HTMLElement
+    const publishHeight = () => {
+      document.documentElement.style.setProperty('--topbar-h', `${topbarEl.offsetHeight}px`)
+    }
     recompute()
-    const observer = new ResizeObserver(recompute)
+    publishHeight()
+    const observer = new ResizeObserver(() => {
+      recompute()
+      publishHeight()
+    })
     observer.observe(inner)
+    observer.observe(topbarEl)
     return () => observer.disconnect()
   }, [collapsedCount, locationLabel, membershipLabel, filterLabel, profileName])
 

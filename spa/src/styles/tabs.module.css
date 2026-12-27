@@ -3,7 +3,7 @@
   border-bottom: 1px solid var(--border);
   background: var(--bg);
   position: sticky;
-  top: 61px; /* Just below MenuBar */
+  top: var(--topbar-h, 61px); /* Just below MenuBar — the var is published by MenuBar's ResizeObserver */
   z-index: 9;
 }
 
