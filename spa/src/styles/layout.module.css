@@ -75,21 +75,28 @@
   object-fit: contain;
 }
 
-.profileLine {
-  font-size: 14px;
-  color: var(--text);
+/* Profile: a ghost button — a minor element whose details live in the
+   bubble. The transparent border reserves .navBtn's 1px so the row's
+   button heights stay aligned. */
+.profileItem {
+  position: relative;
+}
+
+.profileBtn {
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 6px 10px;
   display: flex;
   align-items: center;
-  gap: 4px;
-}
-
-.profileName {
-  font-weight: 500;
+  gap: 6px;
+  cursor: pointer;
   color: var(--text-h);
+  font-size: 14px;
 }
 
-.profileEmail {
-  opacity: 0.7;
+.profileBtn:hover {
+  background: var(--social-bg);
 }
 
 .btnLogout {
@@ -129,12 +136,6 @@
   }
 }
 
-@media (max-width: 800px) {
-  .profileEmail {
-    display: none;
-  }
-}
-
 @media (max-width: 600px) {
   .btnLogout {
     padding: 8px !important;
@@ -146,9 +147,6 @@
   }
   .btnLogoutIcon {
     display: block;
-  }
-  .profileLine {
-    font-size: 13px;
   }
 }
 
@@ -219,9 +217,24 @@
 }
 
 /* Icon-only mode drops the icon/label gap along with the label — keep
-   this in sync with .navBtn's gap (NAV_LABEL_GAP in MenuBar.tsx). */
+   this in sync with .navBtn's gap. */
 .navBtnCollapsed {
   gap: 0;
+}
+
+.profileBubbleName {
+  padding: 8px 12px 2px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+.profileBubbleEmail {
+  padding: 0 12px 10px;
+  font-size: 13px;
+  color: var(--text);
+  opacity: 0.7;
+  overflow-wrap: anywhere;
 }
 
 .navDropdown {
@@ -238,6 +251,13 @@
   display: flex;
   flex-direction: column;
   padding: 4px;
+}
+
+/* Right-aligned variant for dropdowns near the bar's right edge — must
+   come after .navDropdown so its `left` wins the cascade. */
+.navDropdownRight {
+  left: auto;
+  right: 0;
 }
 
 .dropdownItem {
@@ -278,12 +298,6 @@
   right: 0;
   bottom: 0;
   z-index: 999;
-}
-
-.desktopOnly {
-  @media (max-width: 600px) {
-    display: none !important;
-  }
 }
 
 .active {
