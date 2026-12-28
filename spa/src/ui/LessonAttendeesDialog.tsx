@@ -40,7 +40,7 @@ export function LessonAttendeesDialog(props: {
           <button className={modalStyles.inviteModalClose} onClick={onClose} aria-label="Close">✕</button>
         </div>
         {users.length === 0 ? (
-          <p className={modalStyles.inviteModalSubtitle}>No one is registered yet.</p>
+          <p className={modalStyles.attendeeEmpty}>No one is registered yet.</p>
         ) : (
           <ul className={modalStyles.attendeeList}>
             {users.map((u) => (

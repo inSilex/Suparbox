@@ -357,3 +357,13 @@
   font-size: 14px;
   color: var(--text);
 }
+
+/* Empty state of the attendees dialog: same rhythm as the list above it —
+   the shared subtitle style has no bottom margin, which left the message
+   glued to the dialog's bottom edge. */
+.attendeeEmpty {
+  margin: 8px 20px 20px;
+  font-size: 13px;
+  color: var(--text-h);
+  line-height: 1.5;
+}
