@@ -25,5 +25,24 @@
 		"crons": [
 			"*/5 * * * *"
 		]
+	},
+	// Bindings are NOT inherited by named environments — they must be
+	// repeated here explicitly, or `wrangler deploy --env preview` ships the
+	// worker without its D1 bindings (TypeError on every /gymbyst route).
+	"env": {
+		"preview": {
+			"d1_databases": [
+				{
+					"binding": "suparbox_alarms",
+					"database_name": "suparbox_alarms",
+					"database_id": "31d17984-b50e-471c-b29f-1c4d7547d538"
+				},
+				{
+					"binding": "gymbyst_db",
+					"database_name": "gymbyst_workouts",
+					"database_id": "81477393-c537-47ca-a9c6-a01fa3e88c96"
+				}
+			]
+		}
 	}
 }
