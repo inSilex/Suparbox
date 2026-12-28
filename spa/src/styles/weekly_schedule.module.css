@@ -47,9 +47,6 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
-  /* Query container: lesson rows react to the actual column width, not the
-     viewport — narrow columns stack their actions regardless of device. */
-  container: day-col / inline-size;
 }
 
 .dayHeader {
@@ -176,11 +173,21 @@
 }
 
 /* Narrow day columns (iPad-ish widths, narrow windows, split screen): the
-   fixed 92px actions column would squeeze the info panel to nothing. Stack
-   the actions below the info instead — the info takes the full cell width,
-   buttons stretch with it. Side-by-side only makes sense when the column is
-   genuinely wide (info ≥ ~80px beside 92px of buttons + gaps + padding). */
-@container day-col (max-width: 200px) {
+   fixed 92px actions column would squeeze the info panel to nothing and the
+   buttons would overlap the info. Stack the actions below the info instead —
+   the info takes the full cell width, buttons stretch with it. Side-by-side
+   only makes sense when the column is genuinely wide (info ≥ ~80px beside
+   92px of buttons + gaps + padding).
+
+   Stacking triggers whenever a 200px column is even possible: the seven
+   equal columns span the page (7 × 200px + 6 × 8px gaps + 2 × 20px page
+   padding = 1488px), so a viewport media query is equivalent to querying the
+   column itself. This used to be `@container day-col (max-width: 200px)`,
+   but iOS 15 Safari has no container-query support and silently ignored the
+   rule — that is how the 9.7" iPad ended up with overlapping buttons. The
+   same 1488px boundary gates the single-day toggle in tabs.module.css, so
+   "buttons stacked" and "daily view offered" always move together. */
+@media (max-width: 1488px) {
   .lessonRow {
     flex-direction: column;
     align-items: stretch;

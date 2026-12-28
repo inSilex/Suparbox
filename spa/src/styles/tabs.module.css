@@ -95,9 +95,10 @@
 
 /* ...and on roomy screens, where the week grid has space for side-by-side
    buttons and the single-day layout would be a step backwards. "Roomy" =
-   the stacking container query in weekly_schedule.module.css is inactive:
-   7 × 200px columns + 6 × 8px gaps + 2 × 20px page padding = 1488px.
-   Keep in sync with that threshold and the grid geometry. */
+   the stacking media query in weekly_schedule.module.css is inactive:
+   7 × 200px columns + 6 × 8px gaps + 2 × 20px page padding = 1488px, so the
+   toggle shows exactly in the range where lesson buttons stack below the
+   info. Keep in sync with that threshold and the grid geometry. */
 @media (min-width: 1489px) {
   .viewToggleBtn {
     display: none;
