@@ -2,7 +2,7 @@
 
 A web application for managing Arbox fitness class schedules with Google Calendar sync and automatic registration.
 
-[Live Site: https://suparbox.pages.dev/](https://suparbox.pages.dev/)
+[Live Site: https://suparbox.net/](https://suparbox.net/)
 
 ## Features
 
