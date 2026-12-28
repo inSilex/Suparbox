@@ -11,7 +11,8 @@ const REDIRECT_PATH = ''
 
 export const GOOGLE_SCOPES = [
   'https://www.googleapis.com/auth/calendar.calendarlist.readonly',
-  'https://www.googleapis.com/auth/calendar.events',
+  // calendar.app.created also covers event CRUD on the app-created calendar,
+  // so the broader calendar.events scope is not requested.
   'https://www.googleapis.com/auth/calendar.app.created',
 ].join(' ')
 
