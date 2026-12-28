@@ -16,6 +16,8 @@ interface FooterProps {
 
 export function Footer({ install }: FooterProps) {
   const hasGitHub = import.meta.env.VITE_GITHUB_URL
+  const supportUrl = (import.meta.env.VITE_SUPPORT_URL || '').trim()
+  const contactEmail = (import.meta.env.VITE_CONTACT_EMAIL || '').trim()
   const hasInstall = !!install?.canOfferInstall
 
   return (
@@ -37,6 +39,21 @@ export function Footer({ install }: FooterProps) {
           <a href={import.meta.env.VITE_GITHUB_URL} target="_blank" rel="noopener noreferrer">
             GitHub
           </a>
+        </>
+      )}
+      {supportUrl && (
+        <>
+          <span className={layoutStyles.footerSeparator}>|</span>
+          <a href={supportUrl} target="_blank" rel="noopener noreferrer" className={layoutStyles.footerLinkPlain}>
+            <span className={layoutStyles.footerLinkUnderlined}>Support us</span>
+            <span> ☕</span>
+          </a>
+        </>
+      )}
+      {contactEmail && (
+        <>
+          <span className={layoutStyles.footerSeparator}>|</span>
+          <a href={`mailto:${contactEmail}`}>Contact</a>
         </>
       )}
     </footer>

@@ -376,6 +376,17 @@
   margin-right: 8px;
 }
 
+/* The support link keeps the underline on the words only: the anchor cancels
+   .footer a's underline and re-applies it to the text span, so the trailing
+   space and emoji render without one. */
+.footerLinkPlain {
+  text-decoration: none;
+}
+
+.footerLinkUnderlined {
+  text-decoration: underline;
+}
+
 .footerSeparator {
   color: var(--text);
   opacity: 0.7;
