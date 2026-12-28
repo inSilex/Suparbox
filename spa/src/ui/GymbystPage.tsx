@@ -44,7 +44,7 @@ export function GymbystPage() {
 
   const renderDayBoxes = (dayKey: string) => {
     const dayWorkouts = gymbyst.byDay[dayKey]
-    if (!dayWorkouts?.length) return <div className={componentStyles.muted}>No programming.</div>
+    if (!dayWorkouts?.length) return <div className={weeklyScheduleStyles.dayEmpty}>No programming.</div>
     return (
       <div className={gymbystStyles.list}>
         {dayWorkouts.map((w, i) => (
