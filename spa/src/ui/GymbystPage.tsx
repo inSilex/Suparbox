@@ -14,10 +14,12 @@ const DAY_ABBR = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 /**
  * The Gymbyst programming tab: the same week-grid / day-picker shell as the
  * schedule (responsive — the grid collapses to the day picker on narrow
- * screens via the shared media queries), but the contents are only the
- * published workout boxes, filtered by the membership chosen in Connections.
+ * screens via the shared media queries, and `dayView` mirrors the tab-bar
+ * toggle the schedule uses, so one control drives both tabs), but the
+ * contents are only the published workout boxes, filtered by the membership
+ * chosen in Connections.
  */
-export function GymbystPage() {
+export function GymbystPage({ dayView = false }: { dayView?: boolean }) {
   const [weekAnchor, setWeekAnchor] = useState(() => new Date())
   const [selectedDayKey, setSelectedDayKey] = useState(() => toISODateLocalKey(new Date()))
   const config = useGymbystConfig()
@@ -84,7 +86,7 @@ export function GymbystPage() {
         </div>
       ) : (
         <>
-          <div className={weeklyScheduleStyles.weekGrid}>
+          <div className={dayView ? `${weeklyScheduleStyles.weekGrid} ${weeklyScheduleStyles.weekGridHidden}` : weeklyScheduleStyles.weekGrid}>
             {weekDays.map((d) => (
               <div key={d.key} className={weeklyScheduleStyles.dayColumn}>
                 <div className={weeklyScheduleStyles.dayHeader}>
@@ -98,7 +100,7 @@ export function GymbystPage() {
             ))}
           </div>
 
-          <div className={weeklyScheduleStyles.mobileSchedule}>
+          <div className={dayView ? `${weeklyScheduleStyles.mobileSchedule} ${weeklyScheduleStyles.mobileScheduleVisible}` : weeklyScheduleStyles.mobileSchedule}>
             <div className={weeklyScheduleStyles.mobileDayPicker}>
               {weekDays.map((d, i) => {
                 const isSelected = d.key === selectedDayKey

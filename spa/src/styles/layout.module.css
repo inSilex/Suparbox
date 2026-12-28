@@ -150,6 +150,17 @@
   }
 }
 
+/* Narrow screens: match the tab bar's 12px gutters (see tabs.module.css).
+   With every selector collapsed to an icon the bar still overshot the
+   viewport by a couple of pixels at phone widths because of the 20px
+   padding, which made the whole page scroll horizontally. */
+@media (max-width: 640px) {
+  .topbarInner {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+}
+
 .muted {
   color: var(--text);
   opacity: 0.85;

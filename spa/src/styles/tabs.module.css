@@ -164,6 +164,12 @@
   transition: opacity 0.2s ease, visibility 0s linear 0.25s;
 }
 
+/* Narrow screens: the five labeled tabs overflow the viewport and stretch
+   the page. Collapse every inactive tab to its icon — the active tab keeps
+   its label so you can still see where you are. Each button carries an
+   aria-label, so hiding the label costs nothing for screen readers. The
+   News invite-count badge stays visible: it's the one piece of tab content
+   that demands action. */
 @media (max-width: 640px) {
   .tabBarInner {
     padding: 0 12px;
@@ -175,5 +181,8 @@
   }
   .tabCollapseHidden {
     margin-right: -16px;
+  }
+  .tabBtn:not(.tabBtnActive) .tabLabel {
+    display: none;
   }
 }

@@ -109,6 +109,7 @@ export function AppTabBar({
         <button
           className={`${tabBarStyles.tabBtn} ${activeTab === 'schedule' ? tabBarStyles.tabBtnActive : ''}`}
           aria-current={activeTab === 'schedule' ? 'page' : undefined}
+          aria-label="Schedule"
           onClick={() => setActiveTab('schedule')}
         >
           <svg className={tabBarStyles.tabIcon} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -117,13 +118,14 @@ export function AppTabBar({
             <line x1="8" y1="2" x2="8" y2="6"/>
             <line x1="3" y1="10" x2="21" y2="10"/>
           </svg>
-          Schedule
+          <span className={tabBarStyles.tabLabel}>Schedule</span>
         </button>
         <div className={`${tabBarStyles.tabCollapse} ${gymbystEnabled ? '' : tabBarStyles.tabCollapseHidden}`}>
           <div className={tabBarStyles.tabCollapseInner}>
             <button
               className={`${tabBarStyles.tabBtn} ${activeTab === 'gymbyst' ? tabBarStyles.tabBtnActive : ''}`}
               aria-current={activeTab === 'gymbyst' ? 'page' : undefined}
+              aria-label="Program"
               onClick={() => setActiveTab('gymbyst')}
             >
               <svg className={tabBarStyles.tabIcon} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -134,13 +136,14 @@ export function AppTabBar({
                 <path d="M21 9.5v5"/>
                 <path d="M6.5 12h11"/>
               </svg>
-              Program
+              <span className={tabBarStyles.tabLabel}>Program</span>
             </button>
           </div>
         </div>
         <button
           className={`${tabBarStyles.tabBtn} ${activeTab === 'bookings' ? tabBarStyles.tabBtnActive : ''}`}
           aria-current={activeTab === 'bookings' ? 'page' : undefined}
+          aria-label="Bookings"
           onClick={() => {
             setActiveTab('bookings')
             if (!userClassesLoaded && boxesId) {
@@ -154,11 +157,12 @@ export function AppTabBar({
             <path d="M13 11v2"/>
             <path d="M13 17v2"/>
           </svg>
-          Bookings
+          <span className={tabBarStyles.tabLabel}>Bookings</span>
         </button>
         <button
           className={`${tabBarStyles.tabBtn} ${activeTab === 'news' ? tabBarStyles.tabBtnActive : ''} ${inviteCount ? tabBarStyles.tabBtnHasUnread : ''}`}
           aria-current={activeTab === 'news' ? 'page' : undefined}
+          aria-label={inviteCount ? `News, ${inviteCount} friend requests` : 'News'}
           onClick={() => setActiveTab('news')}
         >
           <svg className={tabBarStyles.tabIcon} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -171,7 +175,7 @@ export function AppTabBar({
               user action, so they stay visible until acted on. News is
               informational and auto-surfaces once; it no longer badges. */}
           <span>
-            <span style={{ fontWeight: inviteCount && inviteCount > 0 ? 700 : undefined }}>News</span>{inviteCount && inviteCount > 0 ? (
+            <span className={tabBarStyles.tabLabel} style={{ fontWeight: inviteCount && inviteCount > 0 ? 700 : undefined }}>News</span>{inviteCount && inviteCount > 0 ? (
               <span style={{ marginLeft: 4, fontSize: 12, fontWeight: 700 }}>({inviteCount})</span>
             ) : null}
           </span>
@@ -179,13 +183,14 @@ export function AppTabBar({
         <button
           className={`${tabBarStyles.tabBtn} ${activeTab === 'connections' ? tabBarStyles.tabBtnActive : ''}`}
           aria-current={activeTab === 'connections' ? 'page' : undefined}
+          aria-label="Connections"
           onClick={() => setActiveTab('connections')}
         >
           <svg className={tabBarStyles.tabIcon} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>
             <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
           </svg>
-          Connections
+          <span className={tabBarStyles.tabLabel}>Connections</span>
         </button>
 
         <div className={tabBarStyles.syncActions}>
@@ -199,7 +204,7 @@ export function AppTabBar({
               </div>
             </>
           )}
-          {activeTab === 'schedule' && scheduleView && onScheduleViewToggle && (
+          {(activeTab === 'schedule' || activeTab === 'gymbyst') && scheduleView && onScheduleViewToggle && (
             <button
               className={`${tabBarStyles.themeToggleBtn} ${tabBarStyles.viewToggleBtn}`}
               onClick={onScheduleViewToggle}

@@ -67,9 +67,13 @@ describe('AppTabBar schedule view toggle', () => {
     vi.unstubAllGlobals()
   })
 
-  it('appears only while the Schedule tab is active', () => {
+  it('appears while the Schedule or Program tab is active, and nowhere else', () => {
     const { rerender } = render(
       <AppTabBar {...baseProps} scheduleView="week" onScheduleViewToggle={() => {}} />
+    )
+    expect(screen.getByRole('button', { name: /show one day at a time/i })).toBeInTheDocument()
+    rerender(
+      <AppTabBar {...baseProps} activeTab="gymbyst" scheduleView="week" onScheduleViewToggle={() => {}} />
     )
     expect(screen.getByRole('button', { name: /show one day at a time/i })).toBeInTheDocument()
     rerender(

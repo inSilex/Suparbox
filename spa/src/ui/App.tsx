@@ -759,7 +759,7 @@ function AppInner() {
           </div>
 
           <div className={activeTab === 'gymbyst' ? '' : layoutStyles.hiddenTab}>
-            <GymbystPage />
+            <GymbystPage dayView={scheduleView === 'day'} />
           </div>
 
           <div className={activeTab === 'news' ? '' : layoutStyles.hiddenTab}>
