@@ -186,14 +186,19 @@
    but iOS 15 Safari has no container-query support and silently ignored the
    rule — that is how the 9.7" iPad ended up with overlapping buttons. The
    same 1488px boundary gates the single-day toggle in tabs.module.css, so
-   "buttons stacked" and "daily view offered" always move together. */
+   "buttons stacked" and "daily view offered" always move together.
+
+   Scoped to .weekGrid: the mobile day cards (selectedDayList) also contain
+   .lessonActions inside a row-layout card, and a blanket width:100% there
+   crushed their info column to zero on phones — the old container query was
+   scoped to the grid columns by construction. */
 @media (max-width: 1488px) {
-  .lessonRow {
+  .weekGrid .lessonRow {
     flex-direction: column;
     align-items: stretch;
   }
 
-  .lessonActions {
+  .weekGrid .lessonActions {
     width: 100%;
   }
 }
