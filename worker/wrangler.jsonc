@@ -14,6 +14,11 @@
 			"binding": "suparbox_alarms",
 			"database_name": "suparbox_alarms",
 			"database_id": "31d17984-b50e-471c-b29f-1c4d7547d538"
+		},
+		{
+			"binding": "gymbest_db",
+			"database_name": "gymbest_workouts",
+			"database_id": "81477393-c537-47ca-a9c6-a01fa3e88c96"
 		}
 	],
 	"triggers": {

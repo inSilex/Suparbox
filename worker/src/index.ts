@@ -137,10 +137,91 @@ async function processAlarmRow(row: AlarmRow, env: Env): Promise<void> {
 	console.error(`Alarm id=${id}: push service returned ${response.status} ${response.statusText}${detail} — keeping row for retry.`)
 }
 
+// ---------------------------------------------------------------------------
+// Gymbest workouts (read-only mirror of the gym's published programming,
+// synced into D1 by the gymbest extraction service). Only groups explicitly
+// marked public for Suparbox are exposed; nothing member-related exists here.
+// ---------------------------------------------------------------------------
+
+type GymbestWorkoutRow = {
+	workout_date: string
+	group_name: string
+	group_color: string
+	group_description: string
+	membership_types: string
+	name: string
+	description: string
+}
+
+/** Sunday..Saturday week containing `isoDate` (the app's grid starts weeks on Sunday). */
+function isoWeekContaining(isoDate: string): { week_start: string; week_end: string } {
+	const d = new Date(`${isoDate}T00:00:00Z`)
+	const start = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - d.getUTCDay()))
+	const end = new Date(start.getTime() + 6 * 24 * 60 * 60 * 1000)
+	return { week_start: start.toISOString().slice(0, 10), week_end: end.toISOString().slice(0, 10) }
+}
+
+async function handleGymbestWorkouts(url: URL, env: Env): Promise<Response> {
+	const date = url.searchParams.get("date") ?? new Date().toISOString().slice(0, 10)
+	if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || isNaN(new Date(`${date}T00:00:00Z`).getTime())) {
+		return Response.json({ error: "date must be a valid ISO date (YYYY-MM-DD)" }, { status: 400 })
+	}
+
+	const { week_start, week_end } = isoWeekContaining(date)
+
+	try {
+		const result = await env.gymbest_db.prepare(
+			`SELECT w.workout_date, g.name AS group_name, g.color AS group_color,
+			        g.description AS group_description, g.membership_types,
+			        w.name, w.description
+			 FROM gymbyst_workouts w
+			 JOIN gymbyst_groups g ON g.id = w.group_id AND g.network_id = w.network_id
+			 WHERE w.workout_date BETWEEN ? AND ?
+			   AND w.status = 'published'
+			   AND g.is_public_in_suparbox = 1
+			   AND g.is_internal = 0
+			 ORDER BY w.workout_date, g.sort_order, w.order_in_day`
+		).bind(week_start, week_end).all<GymbestWorkoutRow>()
+
+		// membership_types is stored as a JSON string; hand clients a parsed array
+		// so they can filter groups by membership type without touching D1.
+		const workouts = (result.results ?? []).map((row) => {
+			let membershipTypes: Array<{ id: string; name: string }> = []
+			try {
+				const parsed = JSON.parse(row.membership_types || "[]")
+				if (Array.isArray(parsed)) membershipTypes = parsed
+			} catch {
+				// malformed JSON in the mirror — expose no membership types rather than fail the week
+			}
+			return {
+				workout_date: row.workout_date,
+				group_name: row.group_name,
+				group_color: row.group_color,
+				group_description: row.group_description,
+				membership_types: membershipTypes,
+				name: row.name,
+				description: row.description,
+			}
+		})
+
+		return Response.json({ week_start, week_end, workouts })
+	} catch (err) {
+		return Response.json({ error: "Failed to fetch gymbest workouts", details: String(err) }, { status: 500 })
+	}
+}
+
 export default {
 	async fetch(request: Request, env: Env) {
 		if (request.method === "OPTIONS") {
 			return new Response(null, { headers: CORS_HEADERS })
+		}
+
+		const url = new URL(request.url)
+		if (url.pathname === "/gymbest/workouts") {
+			if (request.method !== "GET") {
+				return addCors(Response.json({ error: "Method not allowed" }, { status: 405 }))
+			}
+			return addCors(await handleGymbestWorkouts(url, env))
 		}
 
 		if (request.method === "GET") {
