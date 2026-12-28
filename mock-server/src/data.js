@@ -541,14 +541,17 @@ export function buildFeed(lessons) {
 // published weekly training programming, synced into D1 by the extraction
 // service. The real endpoint only exposes groups flagged public; private and
 // internal groups exist here too so the filtering stays verifiable.
-// membership_types reference the mock's MEMBERSHIPS membership types so the
-// client-side "filter groups by my membership" flow is testable.
+// The response shape must match shared/gymbest.ts (the worker/SPA contract);
+// this plain-JS server can't import it, so keep the two in sync by hand.
+// Membership-type ids are opaque strings, like the real gym's; the names
+// echo the mock's MEMBERSHIPS so the client-side "filter groups by my
+// membership" flow is recognizable.
 // ---------------------------------------------------------------------------
 
 const GYMBEST_MT = {
-  unlimited: { id: 1, name: 'Unlimited' },
-  classes: { id: 2, name: '10 Classes' },
-  monthly8: { id: 3, name: 'Monthly 8' },
+  unlimited: { id: 'mt-unlimited', name: 'Unlimited' },
+  classes: { id: 'mt-classes', name: '10 Classes' },
+  monthly8: { id: 'mt-monthly8', name: 'Monthly 8' },
 }
 
 const GYMBEST_GROUPS = [

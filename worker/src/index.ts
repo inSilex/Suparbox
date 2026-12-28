@@ -1,6 +1,7 @@
 import {buildPushHTTPRequest} from "@pushforge/builder";
 import type { PushSubscription } from "@pushforge/builder";
 import type { AlarmRequest } from "@shared/alarm";
+import type { GymbestWeekResponse, GymbestWorkout } from "@shared/gymbest";
 
 const ALARM_INTERVAL_MINUTES = 15;
 
@@ -143,6 +144,8 @@ async function processAlarmRow(row: AlarmRow, env: Env): Promise<void> {
 // marked public for Suparbox are exposed; nothing member-related exists here.
 // ---------------------------------------------------------------------------
 
+/** Raw D1 row: membership_types is still the stored JSON string here; it is
+ *  parsed into the shared GymbestWorkout shape on the way out. */
 type GymbestWorkoutRow = {
 	workout_date: string
 	group_name: string
@@ -185,7 +188,7 @@ async function handleGymbestWorkouts(url: URL, env: Env): Promise<Response> {
 
 		// membership_types is stored as a JSON string; hand clients a parsed array
 		// so they can filter groups by membership type without touching D1.
-		const workouts = (result.results ?? []).map((row) => {
+		const workouts: GymbestWorkout[] = (result.results ?? []).map((row) => {
 			let membershipTypes: Array<{ id: string; name: string }> = []
 			try {
 				const parsed = JSON.parse(row.membership_types || "[]")
@@ -204,7 +207,7 @@ async function handleGymbestWorkouts(url: URL, env: Env): Promise<Response> {
 			}
 		})
 
-		return Response.json({ week_start, week_end, workouts })
+		return Response.json({ week_start, week_end, workouts } satisfies GymbestWeekResponse)
 	} catch (err) {
 		return Response.json({ error: "Failed to fetch gymbest workouts", details: String(err) }, { status: 500 })
 	}
