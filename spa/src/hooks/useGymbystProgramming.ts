@@ -1,17 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { GymbystWeekResponse, GymbystWorkout } from '@shared/gymbyst'
-import { fetchGymbystWeek, gymbystConfigured } from '../api/gymbyst'
+import { fetchGymbystWeekCached, gymbystConfigured } from '../api/gymbyst'
 import { useGymbystConfig } from '../lib/gymbystConfig'
-import { startOfWeekLocal, toISODateLocalKey } from '../ui/WeekUtils'
-
-// Loaded weeks, keyed by the local Sunday that starts them — navigating back
-// to a week we already pulled shouldn't hit the endpoint again.
-const weekCache = new Map<string, GymbystWeekResponse>()
-
-/** Test-only: drop the module-level week cache so tests stay independent. */
-export function clearGymbystWeekCache(): void {
-  weekCache.clear()
-}
 
 export interface GymbystProgramming {
   /** The stored enabled flag (the caller can decide whether to render). */
@@ -29,8 +19,10 @@ export interface GymbystProgramming {
  * The Gymbyst programming for the week containing `weekAnchor`, for the
  * schedule views. Stays inert (empty, no fetch) while the integration is
  * disabled; membership filtering is client-side, so changing the membership
- * in Connections re-renders without a new request. Errors are surfaced via
- * `error` for the caller to render; the Connections card shows its own.
+ * in Connections re-renders without a new request. Weeks are cached in the
+ * api layer — shared with the Connections card, so one request per week per
+ * session. Errors are surfaced via `error` for the caller to render; the
+ * Connections card shows its own.
  */
 export function useGymbystProgramming(weekAnchor: Date): GymbystProgramming {
   const config = useGymbystConfig()
@@ -45,18 +37,11 @@ export function useGymbystProgramming(weekAnchor: Date): GymbystProgramming {
       setError(null)
       return
     }
-    const weekKey = toISODateLocalKey(startOfWeekLocal(weekAnchor))
-    const cached = weekCache.get(weekKey)
-    if (cached) {
-      setWeek(cached)
-      return
-    }
     let cancelled = false
     setLoading(true)
-    fetchGymbystWeek(toISODateLocalKey(weekAnchor)).then(
+    fetchGymbystWeekCached(weekAnchor).then(
       (data) => {
         if (cancelled) return
-        weekCache.set(weekKey, data)
         setWeek(data)
         setError(null)
         setLoading(false)

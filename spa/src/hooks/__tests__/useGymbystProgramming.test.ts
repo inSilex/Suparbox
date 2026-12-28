@@ -6,10 +6,13 @@ const fetchGymbystWeek = vi.fn()
 vi.mock('../../api/gymbyst', () => ({
   gymbystConfigured: () => true,
   fetchGymbystWeek: (date?: string) => fetchGymbystWeek(date),
+  fetchGymbystWeekCached: (anchor: Date) => fetchGymbystWeek(toISODateLocalKey(anchor)),
+  clearGymbystWeekCache: () => {},
 }))
 
 import { useGymbystProgramming } from '../useGymbystProgramming'
 import { saveGymbystConfig } from '../../lib/gymbystConfig'
+import { toISODateLocalKey } from '../../ui/WeekUtils'
 
 const WEEK: GymbystWeekResponse = {
   week_start: '2026-12-27',

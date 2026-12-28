@@ -7,11 +7,13 @@ const mocks = vi.hoisted(() => ({ configured: true, fetch: vi.fn() }))
 vi.mock('../../api/gymbyst', () => ({
   gymbystConfigured: () => mocks.configured,
   fetchGymbystWeek: (date?: string) => mocks.fetch(date),
+  fetchGymbystWeekCached: (anchor: Date) => mocks.fetch(toISODateLocalKey(anchor)),
+  clearGymbystWeekCache: () => {},
 }))
 
 import { GymbystPage } from '../GymbystPage'
 import { saveGymbystConfig } from '../../lib/gymbystConfig'
-import { clearGymbystWeekCache } from '../../hooks/useGymbystProgramming'
+import { clearGymbystWeekCache } from '../../api/gymbyst'
 import { addDaysLocal, startOfWeekLocal, toISODateLocalKey } from '../../ui/WeekUtils'
 
 const WEEK: GymbystWeekResponse = {

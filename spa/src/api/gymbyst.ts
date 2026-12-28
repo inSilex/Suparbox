@@ -1,4 +1,5 @@
 import type { GymbystWeekResponse } from '@shared/gymbyst'
+import { startOfWeekLocal, toISODateLocalKey } from '../ui/WeekUtils'
 
 // The gymbyst endpoint is served by the alarm worker (GET /gymbyst/workouts);
 // the mock server also mirrors it for local development.
@@ -21,4 +22,31 @@ export async function fetchGymbystWeek(date?: string): Promise<GymbystWeekRespon
   const res = await fetch(url.toString())
   if (!res.ok) throw new Error(`Gymbyst request failed with status ${res.status}`)
   return (await res.json()) as GymbystWeekResponse
+}
+
+// Loaded weeks and in-flight requests, keyed by the local Sunday that starts
+// them. Shared by the Program tab hook and the Connections card, so a boot —
+// or a toggle — costs one request per week, not one per consumer.
+const weekCache = new Map<string, Promise<GymbystWeekResponse>>()
+
+/** Test-only: drop the module-level week cache so tests stay independent. */
+export function clearGymbystWeekCache(): void {
+  weekCache.clear()
+}
+
+/**
+ * The cached week containing `anchor`. Concurrent callers share the in-flight
+ * request; failures are not cached, so Retry works.
+ */
+export function fetchGymbystWeekCached(anchor: Date): Promise<GymbystWeekResponse> {
+  const weekKey = toISODateLocalKey(startOfWeekLocal(anchor))
+  let pending = weekCache.get(weekKey)
+  if (!pending) {
+    pending = fetchGymbystWeek(toISODateLocalKey(anchor)).catch((err: unknown) => {
+      weekCache.delete(weekKey)
+      throw err
+    })
+    weekCache.set(weekKey, pending)
+  }
+  return pending
 }

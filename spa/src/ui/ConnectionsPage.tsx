@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { GymbystMembershipType, GymbystWeekResponse } from '@shared/gymbyst'
-import { fetchGymbystWeek, gymbystConfigured } from '../api/gymbyst'
+import { fetchGymbystWeekCached, gymbystConfigured } from '../api/gymbyst'
 import { loadGymbystConfig, saveGymbystConfig, type GymbystConfig } from '../lib/gymbystConfig'
 import layoutStyles from '../styles/layout.module.css'
 import connectionsStyles from '../styles/connections.module.css'
@@ -81,10 +81,11 @@ interface ServiceStatus {
  */
 export function GymbystService({
   configured = gymbystConfigured(),
-  fetchWeek = fetchGymbystWeek,
+  fetchWeek = (anchor: Date) => fetchGymbystWeekCached(anchor),
 }: {
   configured?: boolean
-  fetchWeek?: (date?: string) => Promise<GymbystWeekResponse>
+  /** Injected for tests; defaults to the shared per-week cached fetcher. */
+  fetchWeek?: (anchor: Date) => Promise<GymbystWeekResponse>
 }) {
   const [collapsedPref, setCollapsedPref] = useState(true)
   const [config, setConfig] = useState<GymbystConfig>(() => loadGymbystConfig())
@@ -96,7 +97,7 @@ export function GymbystService({
     let cancelled = false
     setLoading(true)
     setError(null)
-    fetchWeek().then(
+    fetchWeek(new Date()).then(
       (data) => {
         if (!cancelled) {
           setWeek(data)
