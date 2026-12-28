@@ -26,23 +26,24 @@
 			"*/5 * * * *"
 		]
 	},
-	// Bindings are NOT inherited by named environments — they must be
-	// repeated here explicitly, or `wrangler deploy --env dev` ships the
-	// worker without its D1 bindings (TypeError on every /gymbyst route).
-	"env": {
-		"dev": {
-			"d1_databases": [
-				{
-					"binding": "suparbox_alarms",
-					"database_name": "suparbox_alarms",
-					"database_id": "31d17984-b50e-471c-b29f-1c4d7547d538"
-				},
-				{
-					"binding": "gymbyst_db",
-					"database_name": "gymbyst_workouts",
-					"database_id": "81477393-c537-47ca-a9c6-a01fa3e88c96"
-				}
-			]
-		}
+	// `wrangler preview` (private beta) creates Preview deployments — named
+	// after the current git branch — that do NOT inherit the worker's config:
+	// bindings must be repeated in this `previews` block, or every /gymbyst
+	// route 500s on an undefined binding. Previews don't support cron
+	// triggers at all (they're request-only), which is why the preview also
+	// has no crons.
+	"previews": {
+		"d1_databases": [
+			{
+				"binding": "suparbox_alarms",
+				"database_name": "suparbox_alarms",
+				"database_id": "31d17984-b50e-471c-b29f-1c4d7547d538"
+			},
+			{
+				"binding": "gymbyst_db",
+				"database_name": "gymbyst_workouts",
+				"database_id": "81477393-c537-47ca-a9c6-a01fa3e88c96"
+			}
+		]
 	}
 }
