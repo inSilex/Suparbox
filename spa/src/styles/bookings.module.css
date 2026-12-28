@@ -52,6 +52,15 @@
   display: flex;
   flex: 1;
   gap: 24px;
+  /* Let the text side shrink below its min-content on narrow screens —
+     otherwise the actions column gets pushed outside the card and stretches
+     the page horizontally (the date column's 120px min-width plus the
+     longest word alone exceeds a phone-width card). */
+  min-width: 0;
+}
+
+.bookingMain > * {
+  min-width: 0;
 }
 
 .bookingDateTime {
@@ -88,6 +97,10 @@
   font-weight: 600;
   color: var(--text-h);
   font-size: 16px;
+  /* On phone-narrow cards the details column gets squeezed and a long
+     single word ("Conditioning") would overflow its box and render
+     underneath the action buttons. */
+  overflow-wrap: break-word;
 }
 
 .bookingCoach {
