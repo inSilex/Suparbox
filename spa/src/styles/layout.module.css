@@ -378,8 +378,10 @@
 
 /* The support link keeps the underline on the words only: the anchor cancels
    .footer a's underline and re-applies it to the text span, so the trailing
-   space and emoji render without one. */
-.footerLinkPlain {
+   space and emoji render without one. The selector must out-specify the
+   `.footer a` rule (class+element beats a lone class), or the anchor keeps
+   its underline and it propagates to the space and emoji anyway. */
+.footer a.footerLinkPlain {
   text-decoration: none;
 }
 
