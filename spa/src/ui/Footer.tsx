@@ -1,4 +1,5 @@
 import layoutStyles from '../styles/layout.module.css'
+import { getContactEmail } from '../contactEmail'
 
 export interface FooterInstallProps {
   /** False when running standalone, already installed, or on a platform with
@@ -17,7 +18,9 @@ interface FooterProps {
 export function Footer({ install }: FooterProps) {
   const hasGitHub = import.meta.env.VITE_GITHUB_URL
   const supportUrl = (import.meta.env.VITE_SUPPORT_URL || '').trim()
-  const contactEmail = (import.meta.env.VITE_CONTACT_EMAIL || '').trim()
+  // Decoded at runtime from the build-time obfuscated payload — the
+  // plaintext address never appears in the bundle or the DOM.
+  const contactEmail = getContactEmail()
   const hasInstall = !!install?.canOfferInstall
 
   return (

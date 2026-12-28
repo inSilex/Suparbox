@@ -1,10 +1,12 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { Footer } from '../Footer'
+import * as contactEmail from '../../contactEmail'
 
 describe('Footer', () => {
   afterEach(() => {
     vi.unstubAllEnvs()
+    vi.restoreAllMocks()
   })
 
   it('renders Privacy Policy alongside the install link when install is offered', () => {
@@ -34,17 +36,19 @@ describe('Footer', () => {
     expect(screen.getByText('Privacy Policy')).toBeInTheDocument()
   })
 
-  it('renders the support and contact links when their env vars are set', () => {
+  it('renders the support and contact links when configured', () => {
     vi.stubEnv('VITE_SUPPORT_URL', 'https://buymeacoffee.com/suparbox')
-    vi.stubEnv('VITE_CONTACT_EMAIL', 'hello@suparbox.app')
     render(<Footer />)
     expect(screen.getByRole('link', { name: /support us/i })).toHaveAttribute('href', 'https://buymeacoffee.com/suparbox')
+    // vitest.config.ts injects a dummy ENCODED address — this proves the
+    // runtime decode: the plaintext exists nowhere before this href.
     expect(screen.getByText('Contact').closest('a')).toHaveAttribute('href', 'mailto:hello@suparbox.app')
   })
 
-  it('hides the support and contact links when the env vars are unset', () => {
+  it('hides the support and contact links when unset', () => {
     vi.stubEnv('VITE_SUPPORT_URL', '')
-    vi.stubEnv('VITE_CONTACT_EMAIL', '')
+    // Simulates a build with VITE_CONTACT_EMAIL unset (the define is null).
+    vi.spyOn(contactEmail, 'getContactEmail').mockReturnValue('')
     render(<Footer />)
     expect(screen.queryByRole('link', { name: /support us/i })).not.toBeInTheDocument()
     expect(screen.queryByText('Contact')).not.toBeInTheDocument()

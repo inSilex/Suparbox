@@ -1,6 +1,7 @@
 import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import dotenv from 'dotenv'
+import { encodeContactEmail } from './src/contactEmail'
 
 dotenv.config()
 
@@ -36,6 +37,11 @@ export default defineConfig(({ command }) => {
   const serve = command === 'serve'
   const googleClientId = process.env.VITE_GOOGLE_CLIENT_ID || (serve ? 'dummy-local-client-id' : '')
   const googleClientSecret = process.env.VITE_GOOGLE_CLIENT_SECRET || (serve ? 'dummy-local-client-secret' : '')
+  // Encode the contact email HERE, at build time: any direct reference to
+  // import.meta.env.VITE_CONTACT_EMAIL from client code would make Vite
+  // inline the plaintext into the bundle. The encoded payload is injected as
+  // a define and decoded at runtime (see src/contactEmail.ts).
+  const contactEmail = (process.env.VITE_CONTACT_EMAIL || '').trim()
 
   if (serve && !process.env.VITE_GOOGLE_CLIENT_ID) {
     console.warn(
@@ -53,6 +59,8 @@ export default defineConfig(({ command }) => {
       // Base64-encode to bypass Vite's secret scanning in client bundles
       __GOOGLE_CLIENT_ID__: JSON.stringify(Buffer.from(googleClientId).toString('base64')),
       __GOOGLE_CLIENT_SECRET__: JSON.stringify(Buffer.from(googleClientSecret).toString('base64')),
+      // Obfuscated contact email (null when unset — the footer omits the link)
+      __CONTACT_EMAIL__: contactEmail ? JSON.stringify(encodeContactEmail(contactEmail)) : 'null',
     },
     build: {
       // Vite 8 minifies/normalizes CSS with lightningcss, whose default
