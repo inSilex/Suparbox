@@ -1,7 +1,8 @@
-import { describe, it, expect, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { ConnectionsPage } from '../ConnectionsPage'
+import type { GymbestWeekResponse } from '@shared/gymbest'
+import { ConnectionsPage, GymbestService } from '../ConnectionsPage'
 
 function renderConnections(props: Record<string, unknown> = {}) {
   return render(<ConnectionsPage {...props} />)
@@ -104,5 +105,119 @@ describe('ConnectionsPage — Google Calendar service card', () => {
     expect(screen.getByText(/not configured for this environment/)).toBeInTheDocument()
     // No connect affordance — nothing the user can act on, so no button.
     expect(screen.queryByRole('button', { name: 'Connect Google' })).not.toBeInTheDocument()
+  })
+
+  it('lists the Gymbest card alongside the Google one', () => {
+    renderConnections()
+    expect(screen.getByText('Gymbest Programming')).toBeInTheDocument()
+    expect(screen.getByText('Display workouts in supported gyms')).toBeInTheDocument()
+  })
+})
+
+const GYMBEST_WEEK: GymbestWeekResponse = {
+  week_start: '2026-12-27',
+  week_end: '2027-01-02',
+  workouts: [
+    {
+      workout_date: '2026-12-27',
+      group_name: 'WOD',
+      group_color: '#EF4444',
+      group_description: 'Functional training',
+      membership_types: [
+        { id: 'mt-downtown', name: 'Downtown' },
+        { id: 'mt-haifa', name: 'Haifa' },
+      ],
+      name: 'WOD',
+      description: 'EMOM 20: 10 wall balls, 10 push-press',
+    },
+    {
+      workout_date: '2026-12-28',
+      group_name: 'Strength',
+      group_color: '#3B82F6',
+      group_description: '',
+      membership_types: [{ id: 'mt-downtown', name: 'Downtown' }],
+      name: '',
+      description: 'Back squat 5x5',
+    },
+  ],
+}
+
+describe('ConnectionsPage — Gymbest programming card', () => {
+  beforeEach(() => {
+    localStorage.clear()
+  })
+
+  it('is disabled by default and explains what it does', async () => {
+    render(<GymbestService configured fetchWeek={vi.fn().mockResolvedValue(GYMBEST_WEEK)} />)
+    expect(screen.getByText('Disabled')).toBeInTheDocument()
+
+    await userEvent.click(screen.getByTitle('Show Gymbest details'))
+    expect(screen.getByText(/workout programming published by supported gyms/i)).toBeInTheDocument()
+    expect(screen.getByLabelText('Enable Gymbest programming')).not.toBeChecked()
+  })
+
+  it('pulls the current week when enabled and offers the deduped membership selector', async () => {
+    const fetchWeek = vi.fn().mockResolvedValue(GYMBEST_WEEK)
+    render(<GymbestService configured fetchWeek={fetchWeek} />)
+    await userEvent.click(screen.getByTitle('Show Gymbest details'))
+    await userEvent.click(screen.getByLabelText('Enable Gymbest programming'))
+
+    // Enabling pulls the week — this proves the endpoint works.
+    expect(fetchWeek).toHaveBeenCalled()
+    expect(await screen.findByText(/2 workouts published for Dec 27 – Jan 2/)).toBeInTheDocument()
+
+    // Options: the "all" default plus the distinct membership types
+    // (mt-downtown appears on both workouts but must be listed once).
+    const select = screen.getByLabelText(/Show groups for/i) as HTMLSelectElement
+    const options = within(select).getAllByRole('option')
+    expect(options.map((o) => o.textContent)).toEqual(['All memberships', 'Downtown', 'Haifa'])
+  })
+
+  it('persists the membership choice and restores it on the next visit', async () => {
+    const fetchWeek = vi.fn().mockResolvedValue(GYMBEST_WEEK)
+    const { unmount } = render(<GymbestService configured fetchWeek={fetchWeek} />)
+    await userEvent.click(screen.getByTitle('Show Gymbest details'))
+    await userEvent.click(screen.getByLabelText('Enable Gymbest programming'))
+    await screen.findByText(/2 workouts published/)
+
+    await userEvent.selectOptions(screen.getByLabelText(/Show groups for/i), 'mt-haifa')
+    expect(JSON.parse(localStorage.getItem('suparbox.gymbest.v1')!)).toEqual({
+      enabled: true,
+      membershipTypeId: 'mt-haifa',
+    })
+
+    // A fresh visit: the config is restored, which re-pulls the week.
+    unmount()
+    localStorage.clear()
+    localStorage.setItem('suparbox.gymbest.v1', JSON.stringify({ enabled: true, membershipTypeId: 'mt-haifa' }))
+    render(<GymbestService configured fetchWeek={fetchWeek} />)
+    expect(await screen.findByText('Enabled')).toBeInTheDocument()
+    await userEvent.click(screen.getByTitle('Show Gymbest details'))
+    expect(screen.getByLabelText(/Show groups for/i)).toHaveValue('mt-haifa')
+  })
+
+  it('shows an error alert with Retry when the request fails', async () => {
+    const fetchWeek = vi.fn().mockRejectedValue(new Error('Gymbest request failed with status 500'))
+    render(<GymbestService configured fetchWeek={fetchWeek} />)
+    await userEvent.click(screen.getByTitle('Show Gymbest details'))
+    await userEvent.click(screen.getByLabelText('Enable Gymbest programming'))
+
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(screen.getByText(/Gymbest request failed with status 500/)).toBeInTheDocument()
+    expect(screen.getByText('Error')).toBeInTheDocument()
+
+    // Retry re-runs the request.
+    fetchWeek.mockResolvedValue(GYMBEST_WEEK)
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    expect(await screen.findByText(/2 workouts published/)).toBeInTheDocument()
+  })
+
+  it('notes the missing configuration when no endpoint is compiled in', async () => {
+    render(<GymbestService configured={false} />)
+    await userEvent.click(screen.getByTitle('Show Gymbest details'))
+
+    expect(screen.getByText(/VITE_GYMBEST_WORKER_URL/)).toBeInTheDocument()
+    // Nothing to act on without an endpoint — no toggle either.
+    expect(screen.queryByLabelText('Enable Gymbest programming')).not.toBeInTheDocument()
   })
 })

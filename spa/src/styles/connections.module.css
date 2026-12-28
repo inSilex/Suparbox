@@ -297,3 +297,23 @@
   accent-color: #22c55e;
   cursor: pointer;
 }
+
+/* Gymbest card: loaded-week summary and the membership selector. */
+.gymbestSummary {
+  margin: 12px 0 10px;
+  font-size: 13px;
+  color: var(--text);
+}
+
+.gymbestSelect {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: 6px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  padding: 10px 12px;
+  background: transparent;
+  font: inherit;
+  color: var(--text-h);
+}
