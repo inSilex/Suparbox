@@ -55,6 +55,14 @@ export default defineConfig(({ command }) => {
       __GOOGLE_CLIENT_SECRET__: JSON.stringify(Buffer.from(googleClientSecret).toString('base64')),
     },
     build: {
+      // Vite 8 minifies/normalizes CSS with lightningcss, whose default
+      // target rewrites media queries into MQ4 range syntax
+      // (`@media (width<=1488px)`) — Safari 16.4+ only. iOS 15 Safari
+      // (old iPads, e.g. the 9.7") silently drops the whole block, which
+      // broke the lesson-row stacking, the mobile day layout and the
+      // view-toggle gating. Pin the CSS target so the legacy
+      // `max-width:`/`min-width:` form survives the build.
+      cssTarget: 'safari15',
       rollupOptions: {
         input: {
           main: 'index.html',
