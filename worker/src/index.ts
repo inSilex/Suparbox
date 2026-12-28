@@ -1,7 +1,7 @@
 import {buildPushHTTPRequest} from "@pushforge/builder";
 import type { PushSubscription } from "@pushforge/builder";
 import type { AlarmRequest } from "@shared/alarm";
-import type { GymbestWeekResponse, GymbestWorkout } from "@shared/gymbest";
+import type { GymbystWeekResponse, GymbystWorkout } from "@shared/gymbyst";
 
 const ALARM_INTERVAL_MINUTES = 15;
 
@@ -139,14 +139,14 @@ async function processAlarmRow(row: AlarmRow, env: Env): Promise<void> {
 }
 
 // ---------------------------------------------------------------------------
-// Gymbest workouts (read-only mirror of the gym's published programming,
-// synced into D1 by the gymbest extraction service). Only groups explicitly
+// Gymbyst workouts (read-only mirror of the gym's published programming,
+// synced into D1 by the gymbyst extraction service). Only groups explicitly
 // marked public for Suparbox are exposed; nothing member-related exists here.
 // ---------------------------------------------------------------------------
 
 /** Raw D1 row: membership_types is still the stored JSON string here; it is
- *  parsed into the shared GymbestWorkout shape on the way out. */
-type GymbestWorkoutRow = {
+ *  parsed into the shared GymbystWorkout shape on the way out. */
+type GymbystWorkoutRow = {
 	workout_date: string
 	group_name: string
 	group_color: string
@@ -164,7 +164,7 @@ function isoWeekContaining(isoDate: string): { week_start: string; week_end: str
 	return { week_start: start.toISOString().slice(0, 10), week_end: end.toISOString().slice(0, 10) }
 }
 
-async function handleGymbestWorkouts(url: URL, env: Env): Promise<Response> {
+async function handleGymbystWorkouts(url: URL, env: Env): Promise<Response> {
 	const date = url.searchParams.get("date") ?? new Date().toISOString().slice(0, 10)
 	if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || isNaN(new Date(`${date}T00:00:00Z`).getTime())) {
 		return Response.json({ error: "date must be a valid ISO date (YYYY-MM-DD)" }, { status: 400 })
@@ -173,7 +173,7 @@ async function handleGymbestWorkouts(url: URL, env: Env): Promise<Response> {
 	const { week_start, week_end } = isoWeekContaining(date)
 
 	try {
-		const result = await env.gymbest_db.prepare(
+		const result = await env.gymbyst_db.prepare(
 			`SELECT w.workout_date, g.name AS group_name, g.color AS group_color,
 			        g.description AS group_description, g.membership_types,
 			        w.name, w.description
@@ -184,11 +184,11 @@ async function handleGymbestWorkouts(url: URL, env: Env): Promise<Response> {
 			   AND g.is_public_in_suparbox = 1
 			   AND g.is_internal = 0
 			 ORDER BY w.workout_date, g.sort_order, w.order_in_day`
-		).bind(week_start, week_end).all<GymbestWorkoutRow>()
+		).bind(week_start, week_end).all<GymbystWorkoutRow>()
 
 		// membership_types is stored as a JSON string; hand clients a parsed array
 		// so they can filter groups by membership type without touching D1.
-		const workouts: GymbestWorkout[] = (result.results ?? []).map((row) => {
+		const workouts: GymbystWorkout[] = (result.results ?? []).map((row) => {
 			let membershipTypes: Array<{ id: string; name: string }> = []
 			try {
 				const parsed = JSON.parse(row.membership_types || "[]")
@@ -207,9 +207,9 @@ async function handleGymbestWorkouts(url: URL, env: Env): Promise<Response> {
 			}
 		})
 
-		return Response.json({ week_start, week_end, workouts } satisfies GymbestWeekResponse)
+		return Response.json({ week_start, week_end, workouts } satisfies GymbystWeekResponse)
 	} catch (err) {
-		return Response.json({ error: "Failed to fetch gymbest workouts", details: String(err) }, { status: 500 })
+		return Response.json({ error: "Failed to fetch gymbyst workouts", details: String(err) }, { status: 500 })
 	}
 }
 
@@ -220,11 +220,11 @@ export default {
 		}
 
 		const url = new URL(request.url)
-		if (url.pathname === "/gymbest/workouts") {
+		if (url.pathname === "/gymbyst/workouts") {
 			if (request.method !== "GET") {
 				return addCors(Response.json({ error: "Method not allowed" }, { status: 405 }))
 			}
-			return addCors(await handleGymbestWorkouts(url, env))
+			return addCors(await handleGymbystWorkouts(url, env))
 		}
 
 		if (request.method === "GET") {

@@ -3,7 +3,7 @@
 // Zero dependencies — plain Node http.
 
 import http from 'node:http'
-import { buildLessons, buildProfile, buildFeed, buildGymbestWeek, LOCATIONS, MEMBERSHIPS, FRIENDS, SELF_USER, toDateString, getTrapInfo, listTraps, TRAP_INVITE_FRIEND_IDS } from './data.js'
+import { buildLessons, buildProfile, buildFeed, buildGymbystWeek, LOCATIONS, MEMBERSHIPS, FRIENDS, SELF_USER, toDateString, getTrapInfo, listTraps, TRAP_INVITE_FRIEND_IDS } from './data.js'
 
 const PORT = Number(process.env.MOCK_PORT || 8787)
 const LATENCY_MS = Number(process.env.MOCK_LATENCY_MS ?? 150)
@@ -171,17 +171,17 @@ const routes = [
   // humans can discover them without digging through data.js.
   ['GET', /^\/__test\/traps$/, () => ({ traps: listTraps() }), { public: true }],
 
-  // --- Gymbest programming mirror (not part of the Arbox API) ---------------
-  // Mirrors GET /gymbest/workouts on the alarm worker (worker/src/index.ts):
+  // --- Gymbyst programming mirror (not part of the Arbox API) ---------------
+  // Mirrors GET /gymbyst/workouts on the alarm worker (worker/src/index.ts):
   // same query param, response shape, and visibility filtering (public,
   // non-internal groups only). No auth, like the worker.
-  ['GET', /^\/gymbest\/workouts$/, (req, res, { query }) => {
+  ['GET', /^\/gymbyst\/workouts$/, (req, res, { query }) => {
     const date = query.get('date') ?? toDateString(new Date())
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(new Date(`${date}T00:00:00`).getTime())) {
       sendJson(res, 400, { error: 'date must be a valid ISO date (YYYY-MM-DD)' })
       return
     }
-    return buildGymbestWeek(date)
+    return buildGymbystWeek(date)
   }, { public: true }],
 
   // --- test-only: fake push-service endpoint ------------------------------

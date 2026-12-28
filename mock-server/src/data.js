@@ -535,36 +535,36 @@ export function buildFeed(lessons) {
 }
 
 // ---------------------------------------------------------------------------
-// Gymbest programming mirror (placebo).
+// Gymbyst programming mirror (placebo).
 //
-// Mirrors the alarm worker's GET /gymbest/workouts?date=... — the gym's
+// Mirrors the alarm worker's GET /gymbyst/workouts?date=... — the gym's
 // published weekly training programming, synced into D1 by the extraction
 // service. The real endpoint only exposes groups flagged public; private and
 // internal groups exist here too so the filtering stays verifiable.
-// The response shape must match shared/gymbest.ts (the worker/SPA contract);
+// The response shape must match shared/gymbyst.ts (the worker/SPA contract);
 // this plain-JS server can't import it, so keep the two in sync by hand.
 // Membership-type ids are opaque strings, like the real gym's; the names
 // echo the mock's MEMBERSHIPS so the client-side "filter groups by my
 // membership" flow is recognizable.
 // ---------------------------------------------------------------------------
 
-const GYMBEST_MT = {
+const GYMBYST_MT = {
   unlimited: { id: 'mt-unlimited', name: 'Unlimited' },
   classes: { id: 'mt-classes', name: '10 Classes' },
   monthly8: { id: 'mt-monthly8', name: 'Monthly 8' },
 }
 
-const GYMBEST_GROUPS = [
-  { id: 'g-wod', name: 'WOD', description: 'The daily main session for the whole box', color: '#EF4444', sort_order: 0, is_default: 1, is_internal: 0, is_public_in_suparbox: 1, membership_types: [GYMBEST_MT.unlimited, GYMBEST_MT.classes, GYMBEST_MT.monthly8] },
-  { id: 'g-strength', name: 'Strength', description: 'Barbell strength block, followed by accessories', color: '#6366F1', sort_order: 1, is_default: 0, is_internal: 0, is_public_in_suparbox: 1, membership_types: [GYMBEST_MT.monthly8, GYMBEST_MT.classes] },
-  { id: 'g-endurance', name: 'Endurance', description: 'Aerobic-capacity sessions for competition prep', color: '#EAB308', sort_order: 2, is_default: 0, is_internal: 0, is_public_in_suparbox: 1, membership_types: [GYMBEST_MT.unlimited] },
-  { id: 'g-hyrox', name: 'HYROX', description: 'Run-and-sweep conditioning blocks', color: '#fbd150', sort_order: 3, is_default: 0, is_internal: 0, is_public_in_suparbox: 1, membership_types: [GYMBEST_MT.classes, GYMBEST_MT.monthly8] },
+const GYMBYST_GROUPS = [
+  { id: 'g-wod', name: 'WOD', description: 'The daily main session for the whole box', color: '#EF4444', sort_order: 0, is_default: 1, is_internal: 0, is_public_in_suparbox: 1, membership_types: [GYMBYST_MT.unlimited, GYMBYST_MT.classes, GYMBYST_MT.monthly8] },
+  { id: 'g-strength', name: 'Strength', description: 'Barbell strength block, followed by accessories', color: '#6366F1', sort_order: 1, is_default: 0, is_internal: 0, is_public_in_suparbox: 1, membership_types: [GYMBYST_MT.monthly8, GYMBYST_MT.classes] },
+  { id: 'g-endurance', name: 'Endurance', description: 'Aerobic-capacity sessions for competition prep', color: '#EAB308', sort_order: 2, is_default: 0, is_internal: 0, is_public_in_suparbox: 1, membership_types: [GYMBYST_MT.unlimited] },
+  { id: 'g-hyrox', name: 'HYROX', description: 'Run-and-sweep conditioning blocks', color: '#fbd150', sort_order: 3, is_default: 0, is_internal: 0, is_public_in_suparbox: 1, membership_types: [GYMBYST_MT.classes, GYMBYST_MT.monthly8] },
   { id: 'g-kids', name: 'Kids', description: 'Youth classes', color: '#3B82F6', sort_order: 4, is_default: 0, is_internal: 0, is_public_in_suparbox: 0, membership_types: [] },
   { id: 'g-personal', name: 'Personal Training', description: 'One-on-one coaching programmes', color: '#22C55E', sort_order: 5, is_default: 0, is_internal: 0, is_public_in_suparbox: 0, membership_types: [] },
   { id: 'g-internal', name: 'Internal Testing', description: '', color: '#6B7280', sort_order: 6, is_default: 0, is_internal: 1, is_public_in_suparbox: 0, membership_types: [] },
 ]
 
-const GYMBEST_WORKOUT_POOL = [
+const GYMBYST_WORKOUT_POOL = [
   { name: 'WOD', description: 'EMOM 20:00 — 12/9 cal row, 15/10 box jumps, 30/20 wall balls. Rest whatever is left.' },
   { name: '', description: 'Strength: back squat 5-5-5-5 @70-80%, build to a heavy single. Then 3x10 ring rows + 3x45s plank.' },
   { name: 'Metcon', description: 'For time: 800m run, 40 toes-to-bar, 30 burpees. Rx. Cap 25:00.' },
@@ -580,10 +580,10 @@ const GYMBEST_WORKOUT_POOL = [
  * `dateStr` (YYYY-MM-DD): published, non-internal groups only, ordered by
  * day, then group sort_order, then slot order within the day.
  */
-export function buildGymbestWeek(dateStr) {
+export function buildGymbystWeek(dateStr) {
   const d = new Date(`${dateStr}T00:00:00`)
   const start = addDays(d, -d.getDay()) // Sunday
-  const publicGroups = GYMBEST_GROUPS
+  const publicGroups = GYMBYST_GROUPS
     .filter((g) => g.is_public_in_suparbox === 1 && g.is_internal === 0)
     .sort((a, b) => a.sort_order - b.sort_order)
 
@@ -594,7 +594,7 @@ export function buildGymbestWeek(dateStr) {
       // Default group posts every day; others get a stable 0-3 slots/day.
       const slots = Math.max(seeded(`${group.id}:${dayStr}`, 4), group.is_default ? 1 : 0)
       for (let slot = 0; slot < slots; slot++) {
-        const workout = GYMBEST_WORKOUT_POOL[seeded(`${group.id}:${dayStr}:${slot}`, GYMBEST_WORKOUT_POOL.length)]
+        const workout = GYMBYST_WORKOUT_POOL[seeded(`${group.id}:${dayStr}:${slot}`, GYMBYST_WORKOUT_POOL.length)]
         workouts.push({
           workout_date: dayStr,
           group_name: group.name,

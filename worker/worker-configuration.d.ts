@@ -3,7 +3,7 @@
 // Runtime types generated with workerd@1.20260526.1 2026-05-24 nodejs_compat
 interface __BaseEnv_Env {
 	suparbox_alarms: D1Database;
-	gymbest_db: D1Database;
+	gymbyst_db: D1Database;
 	PUSH_PRIVATE_JWK: string;
 	PUSH_CONTACT_EMAIL: string;
 }
