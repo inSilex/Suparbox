@@ -27,10 +27,10 @@
 		]
 	},
 	// Bindings are NOT inherited by named environments — they must be
-	// repeated here explicitly, or `wrangler deploy --env preview` ships the
+	// repeated here explicitly, or `wrangler deploy --env dev` ships the
 	// worker without its D1 bindings (TypeError on every /gymbyst route).
 	"env": {
-		"preview": {
+		"dev": {
 			"d1_databases": [
 				{
 					"binding": "suparbox_alarms",
