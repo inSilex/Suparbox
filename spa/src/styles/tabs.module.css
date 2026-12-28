@@ -133,6 +133,37 @@
   to { transform: rotate(360deg); }
 }
 
+/* The Program tab collapses out of the bar while the Gymbyst integration is
+   disabled. The grid-rows trick (1fr -> 0fr) animates the width to zero; on
+   engines without fr interpolation it simply snaps, which is fine for a
+   ~250ms flourish. The negative margin eats the flex gap the zero-width slot
+   would otherwise leave behind (gap is 24px, 16px under 640px — see below).
+   visibility:hidden after the collapse keeps the hidden tab out of the tab
+   order and the a11y tree. */
+.tabCollapse {
+  display: grid;
+  grid-template-columns: 1fr;
+  transition: grid-template-columns 0.25s ease, margin-right 0.25s ease;
+}
+
+.tabCollapseInner {
+  min-width: 0;
+  overflow: hidden;
+  opacity: 1;
+  transition: opacity 0.2s ease;
+}
+
+.tabCollapseHidden {
+  grid-template-columns: 0fr;
+  margin-right: -24px;
+}
+
+.tabCollapseHidden .tabCollapseInner {
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.2s ease, visibility 0s linear 0.25s;
+}
+
 @media (max-width: 640px) {
   .tabBarInner {
     padding: 0 12px;
@@ -141,5 +172,8 @@
   .tabBtn {
     padding: 10px 4px;
     font-size: 14px;
+  }
+  .tabCollapseHidden {
+    margin-right: -16px;
   }
 }

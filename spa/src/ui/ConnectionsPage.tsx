@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import type { GymbestMembershipType, GymbestWeekResponse } from '@shared/gymbest'
-import { fetchGymbestWeek, gymbestConfigured } from '../api/gymbest'
-import { loadGymbestConfig, saveGymbestConfig, type GymbestConfig } from '../lib/gymbestConfig'
+import type { GymbystMembershipType, GymbystWeekResponse } from '@shared/gymbyst'
+import { fetchGymbystWeek, gymbystConfigured } from '../api/gymbyst'
+import { loadGymbystConfig, saveGymbystConfig, type GymbystConfig } from '../lib/gymbystConfig'
 import layoutStyles from '../styles/layout.module.css'
 import connectionsStyles from '../styles/connections.module.css'
 import componentStyles from '../styles/components.module.css'
@@ -58,7 +58,7 @@ export function ConnectionsPage(props: {
           onDismissSyncError={onDismissSyncError}
           justConnected={!!syncJustConnected}
         />
-        <GymbestService />
+        <GymbystService />
         {/* Future external services get their own card here. */}
       </div>
     </div>
@@ -72,23 +72,23 @@ interface ServiceStatus {
 }
 
 /**
- * Gymbest programming service card — displays the workout programming
+ * Gymbyst programming service card — displays the workout programming
  * published by supported gyms. Self-contained: keeps its enabled flag and
  * membership choice in localStorage, and pulls the current week from the
  * endpoint whenever it is enabled (freshly toggled or restored from a
  * previous visit) — which also validates the connection and feeds the
  * membership selector. `configured`/`fetchWeek` are injectable for tests.
  */
-export function GymbestService({
-  configured = gymbestConfigured(),
-  fetchWeek = fetchGymbestWeek,
+export function GymbystService({
+  configured = gymbystConfigured(),
+  fetchWeek = fetchGymbystWeek,
 }: {
   configured?: boolean
-  fetchWeek?: (date?: string) => Promise<GymbestWeekResponse>
+  fetchWeek?: (date?: string) => Promise<GymbystWeekResponse>
 }) {
   const [collapsedPref, setCollapsedPref] = useState(true)
-  const [config, setConfig] = useState<GymbestConfig>(() => loadGymbestConfig())
-  const [week, setWeek] = useState<GymbestWeekResponse | null>(null)
+  const [config, setConfig] = useState<GymbystConfig>(() => loadGymbystConfig())
+  const [week, setWeek] = useState<GymbystWeekResponse | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -120,14 +120,14 @@ export function GymbestService({
     return load()
   }, [config.enabled, load])
 
-  const updateConfig = (next: GymbestConfig) => {
+  const updateConfig = (next: GymbystConfig) => {
     setConfig(next)
-    saveGymbestConfig(next)
+    saveGymbystConfig(next)
   }
 
   // Membership types offered by the loaded week, deduped by id.
   const membershipOptions = useMemo(() => {
-    const seen = new Map<string, GymbestMembershipType>()
+    const seen = new Map<string, GymbystMembershipType>()
     for (const workout of week?.workouts ?? []) {
       for (const mt of workout.membership_types) {
         if (!seen.has(mt.id)) seen.set(mt.id, mt)
@@ -161,7 +161,7 @@ export function GymbestService({
           <path d="M6.5 12h11"/>
         </svg>
         <div className={connectionsStyles.serviceIdentity}>
-          <h3 className={connectionsStyles.serviceName}>Gymbest Programming</h3>
+          <h3 className={connectionsStyles.serviceName}>Gymbyst Programming</h3>
           <p className={connectionsStyles.serviceTagline}>Display workouts in supported gyms</p>
         </div>
         <div className={connectionsStyles.serviceStatus}>
@@ -174,7 +174,7 @@ export function GymbestService({
         <button
           className={connectionsStyles.serviceToggle}
           onClick={() => setCollapsedPref(!collapsedPref)}
-          title={collapsedPref ? 'Show Gymbest details' : 'Collapse Gymbest'}
+          title={collapsedPref ? 'Show Gymbyst details' : 'Collapse Gymbyst'}
           aria-expanded={!collapsedPref}
         >
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -190,16 +190,15 @@ export function GymbestService({
       {!collapsedPref && (
         <div className={connectionsStyles.serviceBody}>
           <p className={connectionsStyles.serviceDetails}>
-            Displays the workout programming published by supported gyms through Gymbest.
-            Enable to load the current week, then choose the membership whose groups you want to see.
+            Displays the workout programming published by supported gyms through Gymbyst.
           </p>
 
           {!configured ? (
             // No endpoint compiled in: a deployment problem, not something
             // the user can act on — inform inline, like the Google card.
             <p className={connectionsStyles.syncConfigNote}>
-              Gymbest programming is not configured for this environment.
-              {' '}Set <code>VITE_GYMBEST_WORKER_URL</code> to enable it.
+              Gymbyst programming is not configured for this environment.
+              {' '}Set <code>VITE_GYMBYST_WORKER_URL</code> to enable it.
             </p>
           ) : (
             <>
@@ -209,7 +208,7 @@ export function GymbestService({
                   checked={config.enabled}
                   onChange={(e) => updateConfig({ ...config, enabled: e.target.checked })}
                 />
-                <span>Enable Gymbest programming</span>
+                <span>Enable Gymbyst programming</span>
               </label>
 
               {config.enabled && error && (
@@ -230,18 +229,18 @@ export function GymbestService({
 
               {config.enabled && week && !error && (
                 <>
-                  <p className={connectionsStyles.gymbestSummary}>
+                  <p className={connectionsStyles.gymbystSummary}>
                     {week.workouts.length} workout{week.workouts.length === 1 ? '' : 's'} published
                     {' '}for {formatDay(week.week_start)} – {formatDay(week.week_end)}.
                   </p>
                   <label className={componentStyles.label}>
                     Show groups for
                     <select
-                      className={connectionsStyles.gymbestSelect}
+                      className={connectionsStyles.gymbystSelect}
                       value={config.membershipTypeId ?? ''}
                       onChange={(e) => updateConfig({ ...config, membershipTypeId: e.target.value || null })}
                     >
-                      <option value="">All memberships</option>
+                      <option value="" disabled>Select a membership</option>
                       {membershipOptions.map((mt) => (
                         <option key={mt.id} value={mt.id}>{mt.name}</option>
                       ))}

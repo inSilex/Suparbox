@@ -10,9 +10,9 @@ interface ImportMetaEnv {
   VITE_ALARM_WORKER_URL?: string
   /** Override the Arbox API base URL — point this at the local mock server for development. */
   VITE_ARBOX_BASE_URL?: string
-  /** Gymbest programming endpoint (served by the alarm worker at /gymbest/workouts;
+  /** Gymbyst programming endpoint (served by the alarm worker at /gymbyst/workouts;
    *  the mock server mirrors it for local development). */
-  VITE_GYMBEST_WORKER_URL?: string
+  VITE_GYMBYST_WORKER_URL?: string
 }
 
 interface Window {

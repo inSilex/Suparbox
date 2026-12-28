@@ -4,6 +4,7 @@ import { MenuBar } from './MenuBar'
 import { LoginPage } from './LoginPage'
 import { WeeklySchedulePage } from './WeeklySchedulePage'
 import { BookingsPage } from './BookingsPage'
+import { GymbystPage } from './GymbystPage'
 import { ConnectionsPage } from './ConnectionsPage'
 import { NewsPage } from './NewsPage'
 import { useAuth } from '../hooks/useAuth'
@@ -755,6 +756,10 @@ function AppInner() {
               autoSignupLessons={Array.from(autoSignupLessons.values())}
               onRemoveAutoSignup={(id) => { const l = autoSignupLessons.get(id); if (l) handleAutoSignupToggle(l.lesson) }}
             />
+          </div>
+
+          <div className={activeTab === 'gymbyst' ? '' : layoutStyles.hiddenTab}>
+            <GymbystPage />
           </div>
 
           <div className={activeTab === 'news' ? '' : layoutStyles.hiddenTab}>

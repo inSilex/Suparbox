@@ -6,8 +6,9 @@ import {
   type ThemeMode,
 } from '../lib/theme'
 import { scheduleViewLabel, type ScheduleView } from '../lib/scheduleView'
+import { useGymbystConfig } from '../lib/gymbystConfig'
 
-export type AppTab = 'schedule' | 'bookings' | 'connections' | 'news'
+export type AppTab = 'schedule' | 'bookings' | 'gymbyst' | 'connections' | 'news'
 
 interface AppTabBarProps {
   activeTab: AppTab
@@ -87,6 +88,9 @@ export function AppTabBar({
   onScheduleViewToggle
 }: AppTabBarProps) {
   const showCheck = syncCompleteAt && (Date.now() - syncCompleteAt < 5000)
+  // The Program tab exists only while the integration is configured; it
+  // collapses out of the bar otherwise.
+  const { enabled: gymbystEnabled } = useGymbystConfig()
 
   // Light/dark only. On the very first visit the OS dark preference seeds the
   // initial value; from then on the persisted choice always wins. index.html
@@ -115,6 +119,25 @@ export function AppTabBar({
           </svg>
           Schedule
         </button>
+        <div className={`${tabBarStyles.tabCollapse} ${gymbystEnabled ? '' : tabBarStyles.tabCollapseHidden}`}>
+          <div className={tabBarStyles.tabCollapseInner}>
+            <button
+              className={`${tabBarStyles.tabBtn} ${activeTab === 'gymbyst' ? tabBarStyles.tabBtnActive : ''}`}
+              aria-current={activeTab === 'gymbyst' ? 'page' : undefined}
+              onClick={() => setActiveTab('gymbyst')}
+            >
+              <svg className={tabBarStyles.tabIcon} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                {/* Barbell */}
+                <path d="M6.5 6.5v11"/>
+                <path d="M17.5 6.5v11"/>
+                <path d="M3 9.5v5"/>
+                <path d="M21 9.5v5"/>
+                <path d="M6.5 12h11"/>
+              </svg>
+              Program
+            </button>
+          </div>
+        </div>
         <button
           className={`${tabBarStyles.tabBtn} ${activeTab === 'bookings' ? tabBarStyles.tabBtnActive : ''}`}
           aria-current={activeTab === 'bookings' ? 'page' : undefined}

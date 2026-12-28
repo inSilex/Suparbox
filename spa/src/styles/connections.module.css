@@ -298,14 +298,14 @@
   cursor: pointer;
 }
 
-/* Gymbest card: loaded-week summary and the membership selector. */
-.gymbestSummary {
+/* Gymbyst card: loaded-week summary and the membership selector. */
+.gymbystSummary {
   margin: 12px 0 10px;
   font-size: 13px;
   color: var(--text);
 }
 
-.gymbestSelect {
+.gymbystSelect {
   display: block;
   width: 100%;
   box-sizing: border-box;
