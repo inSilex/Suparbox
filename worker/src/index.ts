@@ -209,7 +209,12 @@ async function handleGymbystWorkouts(url: URL, env: Env): Promise<Response> {
 
 		return Response.json({ week_start, week_end, workouts } satisfies GymbystWeekResponse)
 	} catch (err) {
-		return Response.json({ error: "Failed to fetch gymbyst workouts", details: String(err) }, { status: 500 })
+		// Include the binding names present at runtime: a missing/misnamed D1
+		// binding otherwise surfaces as an opaque "reading 'prepare'" TypeError.
+		return Response.json(
+			{ error: "Failed to fetch gymbyst workouts", details: String(err), bindings: Object.keys(env).sort().join(",") },
+			{ status: 500 },
+		)
 	}
 }
 
