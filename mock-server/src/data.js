@@ -534,4 +534,78 @@ export function buildFeed(lessons) {
   }
 }
 
+// ---------------------------------------------------------------------------
+// Gymbest programming mirror (placebo).
+//
+// Mirrors the alarm worker's GET /gymbest/workouts?date=... — the gym's
+// published weekly training programming, synced into D1 by the extraction
+// service. The real endpoint only exposes groups flagged public; private and
+// internal groups exist here too so the filtering stays verifiable.
+// membership_types reference the mock's MEMBERSHIPS membership types so the
+// client-side "filter groups by my membership" flow is testable.
+// ---------------------------------------------------------------------------
+
+const GYMBEST_MT = {
+  unlimited: { id: 1, name: 'Unlimited' },
+  classes: { id: 2, name: '10 Classes' },
+  monthly8: { id: 3, name: 'Monthly 8' },
+}
+
+const GYMBEST_GROUPS = [
+  { id: 'g-wod', name: 'WOD', description: 'The daily main session for the whole box', color: '#EF4444', sort_order: 0, is_default: 1, is_internal: 0, is_public_in_suparbox: 1, membership_types: [GYMBEST_MT.unlimited, GYMBEST_MT.classes, GYMBEST_MT.monthly8] },
+  { id: 'g-strength', name: 'Strength', description: 'Barbell strength block, followed by accessories', color: '#6366F1', sort_order: 1, is_default: 0, is_internal: 0, is_public_in_suparbox: 1, membership_types: [GYMBEST_MT.monthly8, GYMBEST_MT.classes] },
+  { id: 'g-endurance', name: 'Endurance', description: 'Aerobic-capacity sessions for competition prep', color: '#EAB308', sort_order: 2, is_default: 0, is_internal: 0, is_public_in_suparbox: 1, membership_types: [GYMBEST_MT.unlimited] },
+  { id: 'g-hyrox', name: 'HYROX', description: 'Run-and-sweep conditioning blocks', color: '#fbd150', sort_order: 3, is_default: 0, is_internal: 0, is_public_in_suparbox: 1, membership_types: [GYMBEST_MT.classes, GYMBEST_MT.monthly8] },
+  { id: 'g-kids', name: 'Kids', description: 'Youth classes', color: '#3B82F6', sort_order: 4, is_default: 0, is_internal: 0, is_public_in_suparbox: 0, membership_types: [] },
+  { id: 'g-personal', name: 'Personal Training', description: 'One-on-one coaching programmes', color: '#22C55E', sort_order: 5, is_default: 0, is_internal: 0, is_public_in_suparbox: 0, membership_types: [] },
+  { id: 'g-internal', name: 'Internal Testing', description: '', color: '#6B7280', sort_order: 6, is_default: 0, is_internal: 1, is_public_in_suparbox: 0, membership_types: [] },
+]
+
+const GYMBEST_WORKOUT_POOL = [
+  { name: 'WOD', description: 'EMOM 20:00 — 12/9 cal row, 15/10 box jumps, 30/20 wall balls. Rest whatever is left.' },
+  { name: '', description: 'Strength: back squat 5-5-5-5 @70-80%, build to a heavy single. Then 3x10 ring rows + 3x45s plank.' },
+  { name: 'Metcon', description: 'For time: 800m run, 40 toes-to-bar, 30 burpees. Rx. Cap 25:00.' },
+  { name: 'AMRAP Skills', description: 'AMRAP 15: 10 dumbbell snatch (22.5/15 kg), 12 box jumps (60/50 cm), 15 hanging leg raises.' },
+  { name: '', description: 'Every 3:00 x 5: push press 8/6/6 @RPE 7. Finish: 4 rounds 200m farmer carry + 10 walk lunges each leg.' },
+  { name: 'Tabata', description: 'Tabata 8 rounds: ski erg, go hard. Then 3x12 GHD sit-ups + side plank 2x30s each side.' },
+  { name: 'Chipper', description: 'Chipper, teams of 2: 100 cal row, 80 wall ball, 60 cal bike, 40 burpees, 20 pull-ups.' },
+  { name: 'Track', description: 'Intervals: 6x1200m @ zone 4, 90s walk recovery. Cool-out jog 10 min.' },
+]
+
+/**
+ * Builds the worker's response body for the Sunday-start week containing
+ * `dateStr` (YYYY-MM-DD): published, non-internal groups only, ordered by
+ * day, then group sort_order, then slot order within the day.
+ */
+export function buildGymbestWeek(dateStr) {
+  const d = new Date(`${dateStr}T00:00:00`)
+  const start = addDays(d, -d.getDay()) // Sunday
+  const publicGroups = GYMBEST_GROUPS
+    .filter((g) => g.is_public_in_suparbox === 1 && g.is_internal === 0)
+    .sort((a, b) => a.sort_order - b.sort_order)
+
+  const workouts = []
+  for (let i = 0; i < 7; i++) {
+    const dayStr = toDateString(addDays(start, i))
+    for (const group of publicGroups) {
+      // Default group posts every day; others get a stable 0-3 slots/day.
+      const slots = Math.max(seeded(`${group.id}:${dayStr}`, 4), group.is_default ? 1 : 0)
+      for (let slot = 0; slot < slots; slot++) {
+        const workout = GYMBEST_WORKOUT_POOL[seeded(`${group.id}:${dayStr}:${slot}`, GYMBEST_WORKOUT_POOL.length)]
+        workouts.push({
+          workout_date: dayStr,
+          group_name: group.name,
+          group_color: group.color,
+          group_description: group.description,
+          membership_types: group.membership_types,
+          name: workout.name,
+          description: workout.description,
+        })
+      }
+    }
+  }
+
+  return { week_start: toDateString(start), week_end: toDateString(addDays(start, 6)), workouts }
+}
+
 export { LOCATIONS, MEMBERSHIPS, FRIENDS, SELF_USER }
