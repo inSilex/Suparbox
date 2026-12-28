@@ -476,3 +476,7 @@
 .disabledText .disabledText {
   color: inherit;
 }
+
+.lessonBookingsClickable {
+  cursor: pointer;
+}

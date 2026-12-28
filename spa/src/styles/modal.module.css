@@ -312,3 +312,48 @@
   padding: 16px 20px 20px;
 }
 
+
+/* Lesson attendees dialog (registered people list) */
+.attendeeList {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0 20px 20px;
+  max-height: 50vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.attendeeRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.attendeeAvatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.attendeeAvatarFallback {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--border);
+  color: var(--text-h);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.attendeeName {
+  font-size: 14px;
+  color: var(--text);
+}

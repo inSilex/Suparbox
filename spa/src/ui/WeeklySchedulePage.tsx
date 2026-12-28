@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState, useRef } from 'react'
 import type { ArboxLesson, ArboxBetweenDatesResponse, ArboxApiError, ArboxMembership, ArboxFriendConnection } from '../api/arbox'
 import { toISODateLocalKey, weekRangeIso, startOfWeekLocal, addDaysLocal, formatMonthDay, formatDayShort, formatTime, formatLessonDateTime } from './WeekUtils'
 import { ConfirmDialog } from './ConfirmDialog'
+import { LessonAttendeesDialog } from './LessonAttendeesDialog'
 import { coachFullName, boxLabel, bookingsLabel, waitlistLabel, isLessonPast, isRegistrationEnabled } from './lessonUtils'
 import { FriendInviteModal } from './FriendInviteModal'
 import { createErrorHandler } from './AppErrorDisplay'
@@ -73,6 +74,7 @@ export function WeeklySchedulePage(props: {
   const initialLoadDoneRef = useRef(false)
   // Single shared invite modal state — survives re-renders
   const [inviteLesson, setInviteLesson] = useState<ArboxLesson | null>(null)
+  const [attendeesLesson, setAttendeesLesson] = useState<ArboxLesson | null>(null)
 
   const availableLocations = useMemo(() => {
     const map = new Map<number, string>()
@@ -355,7 +357,7 @@ export function WeeklySchedulePage(props: {
                   const regDisabled = !isRegistrationEnabled(l)
                   const isHighlighted = highlightedLessonIds.has(l.id)
                   return (
-                    <LessonCard key={`${l.id}-${l.time}-${l.date}`} lesson={l} isPast={past} booked={booked} onStandby={onStandby} standbyPos={standbyPos} busy={actionBusy[l.id]} boxLabel={boxLabel(l)} coachName={coachFullName(l)} bookingsLabel={bookingsLabel(l)} waitlistLabel={waitlistLabel(l)} hasFriends={!!(friends && friends.length > 0)} friendIds={friendIds} isRegistrationDisabled={regDisabled} isInAutoSignup={props.autoSignupSet?.has(l.id)} onToggleAutoSignup={() => props.onAutoSignupToggle?.(l)} onOpenInvite={() => setInviteLesson(l)} onSubscribe={() => handleSubscribe(l)} onUnsubscribe={() => setLeaveTarget(l)} onJoinStandby={() => handleJoinStandby(l)} onLeaveStandby={() => handleLeaveStandby(l)} rootClassName={`${weeklyScheduleStyles.lessonRow} ${past ? weeklyScheduleStyles.lessonRowPast : ''} ${booked ? weeklyScheduleStyles.lessonRowBooked : ''} ${onStandby ? weeklyScheduleStyles.lessonRowStandby : ''} ${isHighlighted ? weeklyScheduleStyles.lessonHighlight : ''} ${regDisabled ? weeklyScheduleStyles.lessonRowDisabled : ''}`} />
+                    <LessonCard key={`${l.id}-${l.time}-${l.date}`} lesson={l} isPast={past} booked={booked} onStandby={onStandby} standbyPos={standbyPos} busy={actionBusy[l.id]} boxLabel={boxLabel(l)} coachName={coachFullName(l)} bookingsLabel={bookingsLabel(l)} waitlistLabel={waitlistLabel(l)} hasFriends={!!(friends && friends.length > 0)} friendIds={friendIds} isRegistrationDisabled={regDisabled} isInAutoSignup={props.autoSignupSet?.has(l.id)} onToggleAutoSignup={() => props.onAutoSignupToggle?.(l)} onOpenInvite={() => setInviteLesson(l)} onShowAttendees={() => setAttendeesLesson(l)} onSubscribe={() => handleSubscribe(l)} onUnsubscribe={() => setLeaveTarget(l)} onJoinStandby={() => handleJoinStandby(l)} onLeaveStandby={() => handleLeaveStandby(l)} rootClassName={`${weeklyScheduleStyles.lessonRow} ${past ? weeklyScheduleStyles.lessonRowPast : ''} ${booked ? weeklyScheduleStyles.lessonRowBooked : ''} ${onStandby ? weeklyScheduleStyles.lessonRowStandby : ''} ${isHighlighted ? weeklyScheduleStyles.lessonHighlight : ''} ${regDisabled ? weeklyScheduleStyles.lessonRowDisabled : ''}`} />
                   )
                 })}
                 {!loading && dayLessons.length === 0 && (
@@ -473,6 +475,8 @@ export function WeeklySchedulePage(props: {
           onClose={() => setLeaveTarget(null)}
         />
       )}
+
+      <LessonAttendeesDialog lesson={attendeesLesson} onClose={() => setAttendeesLesson(null)} />
     </div >
   )
 }

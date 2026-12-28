@@ -438,3 +438,7 @@
     gap: 12px;
   }
 }
+
+.bookingOccupancyClickable {
+  cursor: pointer;
+}

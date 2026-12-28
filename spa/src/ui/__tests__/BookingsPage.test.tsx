@@ -63,6 +63,23 @@ describe('BookingsPage — list states', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
+  it('clicking the occupancy opens the registered-people dialog', async () => {
+    const l = fx.booked({
+      id: 4010,
+      registered: 2,
+      max_users: 8,
+      booked_users: [
+        { id: 1, first_name: 'Ada', last_name: 'Lovelace', is_user: true },
+        { id: 2, first_name: 'Grace', last_name: 'Hopper', is_user: true },
+      ],
+    })
+    renderBookings({ lessons: [l] })
+    await userEvent.click(screen.getByText('2 / 8'))
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByText('Ada Lovelace')).toBeInTheDocument()
+    expect(within(dialog).getByText('Grace Hopper')).toBeInTheDocument()
+  })
+
   it('busy lesson shows Leaving… and is disabled', () => {
     const l = fx.booked({ id: 4005, box_categories: { name: 'Busy One' } })
     renderBookings({ lessons: [l], actionBusy: { 4005: true } })

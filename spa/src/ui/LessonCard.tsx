@@ -11,16 +11,22 @@ interface LessonInfoSectionProps {
   waitlistLabel: string | null
   friendIds: Set<number>
   isRegistrationDisabled?: boolean
+  /** Opens the registered-people dialog when provided (occupancy becomes clickable). */
+  onShowAttendees?: () => void
 }
 
 export function LessonInfoSection(props: LessonInfoSectionProps) {
-  const { lesson, onStandby, standbyPos, bookingsLabel, waitlistLabel, friendIds, isRegistrationDisabled } = props
+  const { lesson, onStandby, standbyPos, bookingsLabel, waitlistLabel, friendIds, isRegistrationDisabled, onShowAttendees } = props
   
   const regStyle = isRegistrationDisabled ? { color: '#5c5d60' } : undefined
 
   return (
     <>
-      <div className={weeklyScheduleStyles.lessonBookings} style={regStyle}>
+      <div
+        className={`${weeklyScheduleStyles.lessonBookings}${onShowAttendees ? ` ${weeklyScheduleStyles.lessonBookingsClickable}` : ''}`}
+        style={regStyle}
+        onClick={onShowAttendees}
+      >
         {onStandby && standbyPos !== null ? (
           <>Waitlist position #{standbyPos}{friendIds.size > 0 && lesson.booked_users && lesson.booked_users.length > 0 ? (
             <span className={weeklyScheduleStyles.friendAvatarsInline}><FriendAvatars bookedUsers={lesson.booked_users} friendIds={friendIds} /></span>
@@ -56,6 +62,7 @@ interface LessonCardProps {
   isRegistrationDisabled?: boolean
   isInAutoSignup?: boolean
   onToggleAutoSignup?: () => void
+  onShowAttendees?: () => void
   
   // Actions (callbacks)
   onSubscribe: () => void
@@ -72,7 +79,7 @@ export function LessonCard(props: LessonCardProps) {
   const {
     lesson, isPast, booked, onStandby, standbyPos, busy,
     boxLabel, coachName, bookingsLabel, waitlistLabel, hasFriends, friendIds,
-    isRegistrationDisabled, isInAutoSignup, onToggleAutoSignup,
+    isRegistrationDisabled, isInAutoSignup, onToggleAutoSignup, onShowAttendees,
     onSubscribe, onUnsubscribe, onJoinStandby, onLeaveStandby, onOpenInvite,
     rootClassName
   } = props
@@ -95,6 +102,7 @@ export function LessonCard(props: LessonCardProps) {
           waitlistLabel={waitlistLabel}
           friendIds={friendIds}
           isRegistrationDisabled={isRegistrationDisabled}
+          onShowAttendees={onShowAttendees}
         />
       </div>
       
