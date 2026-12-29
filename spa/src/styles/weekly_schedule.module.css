@@ -475,9 +475,70 @@
   color: var(--btn-purple-fg-hover);
 }
 
-.btnAutoSignupActive {
+/* Needs to out-specify .btnAutoSignup:hover:not(:disabled), otherwise the
+   pale hover style wins while the pointer rests on the button and the armed
+   state (solid purple + white robot) never shows. */
+.btnAutoSignupActive,
+.btnAutoSignupActive:hover:not(:disabled) {
   background: var(--accent);
   color: #fff;
+  border-color: var(--accent);
+  position: relative;
+}
+
+/* Registered angle so the conic gradient's start angle can be animated
+   smoothly — rotating the whole pseudo-element instead makes the rounded
+   rectangle spin (the old jerky "random line" glitch). */
+@property --chase-angle {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+
+/* Auto-signup armed: a comet-tail segment (~30% of the ring) orbits the
+   button. The head is full accent purple; the tail fades out. Masking keeps
+   it as a thin ring hugging the border. */
+.btnAutoSignupActive::before {
+  content: '';
+  position: absolute;
+  inset: -2.5px;
+  border-radius: 10px;
+  background: conic-gradient(
+    from var(--chase-angle),
+    transparent 0deg,
+    transparent 240deg,
+    color-mix(in srgb, var(--accent) 35%, transparent) 295deg,
+    var(--accent) 358deg,
+    transparent 360deg
+  );
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  padding: 2px;
+  animation: autoSignupChase 1.6s linear infinite;
+  pointer-events: none;
+}
+
+@keyframes autoSignupChase {
+  to { --chase-angle: 360deg; }
+}
+
+/* Eyes: visible in both states — currentColor when idle, accent purple when
+   armed (pops against the white robot body). */
+.robotEye {
+  fill: currentColor;
+}
+
+.btnAutoSignupActive .robotEye {
+  fill: var(--accent);
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: robotBlink 2.6s ease-in-out infinite;
+}
+
+@keyframes robotBlink {
+  0%, 88%, 100% { transform: scaleY(1); }
+  93% { transform: scaleY(0.12); }
 }
 
 /* Disabled text modifiers */

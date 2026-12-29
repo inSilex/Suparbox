@@ -187,10 +187,10 @@ export function LessonActions(props: {
       )}
       {isRegistrationDisabled && onToggleAutoSignup && (
         <button className={`${componentStyles.btn} ${weeklyScheduleStyles.btnMobile} ${weeklyScheduleStyles.btnAutoSignup} ${isInAutoSignup ? weeklyScheduleStyles.btnAutoSignupActive : ''}`} onClick={(e) => { e.stopPropagation(); onToggleAutoSignup() }}>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill={isInAutoSignup ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill={isInAutoSignup ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" className={isInAutoSignup ? weeklyScheduleStyles.robotActive : ''}>
             <rect x="3" y="8" width="18" height="12" rx="2"/>
-            <circle cx="9" cy="14" r="1.5" fill="currentColor"/>
-            <circle cx="15" cy="14" r="1.5" fill="currentColor"/>
+            <circle cx="9" cy="14" r="2.5" stroke="none" className={weeklyScheduleStyles.robotEye}/>
+            <circle cx="15" cy="14" r="2.5" stroke="none" className={weeklyScheduleStyles.robotEye}/>
             <line x1="9" y1="8" x2="9" y2="4"/>
             <line x1="15" y1="8" x2="15" y2="4"/>
             <circle cx="9" cy="3" r="1"/>
