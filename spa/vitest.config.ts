@@ -17,6 +17,11 @@ export default defineConfig({
   },
   test: {
     environment: 'jsdom',
+    // The gymbyst api layer reads the worker URL at module load; tests that
+    // exercise the real fetch path (retry policy) need it configured.
+    env: {
+      VITE_GYMBYST_WORKER_URL: 'https://gymbyst.test.example',
+    },
     setupFiles: ['./src/test/setup.ts'],
     globalSetup: ['./src/test/globalSetup.ts'],
     include: ['src/**/*.test.{ts,tsx}'],

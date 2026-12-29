@@ -79,9 +79,14 @@ interface ServiceStatus {
  * previous visit) — which also validates the connection and feeds the
  * membership selector. `configured`/`fetchWeek` are injectable for tests.
  */
+// Stable identity on purpose: a fresh closure per render would re-run the
+// load effect on every render and, on failure, spin fetch → error → fetch
+// with no delay between attempts.
+const defaultFetchWeek = (anchor: Date) => fetchGymbystWeekCached(anchor)
+
 export function GymbystService({
   configured = gymbystConfigured(),
-  fetchWeek = (anchor: Date) => fetchGymbystWeekCached(anchor),
+  fetchWeek = defaultFetchWeek,
 }: {
   configured?: boolean
   /** Injected for tests; defaults to the shared per-week cached fetcher. */
