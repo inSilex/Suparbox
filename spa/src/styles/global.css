@@ -171,8 +171,8 @@
 
   --btn-purple-bg: var(--accent-bg);
   --btn-purple-fg: var(--accent);
-  --btn-purple-bg-hover: var(--accent);
-  --btn-purple-fg-hover: #fff;
+  --btn-purple-bg-hover: color-mix(in srgb, var(--accent) 28%, transparent);
+  --btn-purple-fg-hover: var(--accent);
   --btn-purple-border: var(--accent-border);
 
   --btn-red-bg: rgba(239, 68, 68, 0.1);
