@@ -87,6 +87,19 @@ describe('WeeklySchedulePage — data states', () => {
     expect(await within(mobile!).findByText('Joinable Class')).toBeInTheDocument()
   })
 
+  it('occupancy is clickable in the per-day view and opens the attendees dialog', async () => {
+    const fake = new FakeArbox([fx.joinable({
+      time: '07:00',
+      booked_users: [{ id: 9001, first_name: 'Maya', last_name: 'Cohen', full_name: 'Maya Cohen', image: null, is_user: false }],
+    })])
+    const { container } = renderPage(fake, { dayView: true })
+    const mobile = container.querySelector<HTMLElement>('[class*="mobileSchedule"]')!
+    const occupancy = await within(mobile).findByText('3 / 10')
+    await userEvent.click(occupancy)
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText('Maya Cohen')).toBeInTheDocument()
+  })
+
   it('surfaces schedule fetch failures through the onError toast channel', async () => {
     const fake = new FakeArbox([])
     fake.scheduleBetweenDates.mockRejectedValue({ status: 500, url: 'https://mock.local/x' })

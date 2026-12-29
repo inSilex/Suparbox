@@ -416,6 +416,7 @@ export function WeeklySchedulePage(props: {
                             waitlistLabel={waitlistLabel(l)}
                             friendIds={friendIds}
                             isRegistrationDisabled={regDisabled}
+                            onShowAttendees={() => setAttendeesLesson(l)}
                           />
                         </div>
                       </div>
