@@ -441,10 +441,10 @@ function AppInner() {
     const timer = setTimeout(async () => {
       try {
         console.log('[auto-sync] about to sync, lessons:', bookings.userClasses.map(l => ({ id: l.id, date: l.date, time: l.time, past: l.past })))
-        const synced = await sync.syncNow(bookings.userClasses)
-        console.log('[auto-sync] synced:', [...synced])
-        if (synced?.size) {
-          bookings.setSyncedLessonIds(prev => new Set([...prev, ...synced]))
+        const result = await sync.syncNow(bookings.userClasses)
+        console.log('[auto-sync] synced:', [...result.syncedIds], 'newly created:', [...result.createdIds])
+        if (result.syncedIds.size) {
+          bookings.setSyncedLessonIds(prev => new Set([...prev, ...result.syncedIds]))
         }
 
         // Unsync lessons that are no longer in active bookings
@@ -464,9 +464,11 @@ function AppInner() {
           }
         }
 
-        const syncedCount = synced?.size ?? 0
-        if (syncedCount > 0) {
-          showToast('success', `Auto-synced ${syncedCount} lesson${syncedCount === 1 ? '' : 's'} to Google Calendar`)
+        // Only celebrate lessons that actually got a NEW Google event this run —
+        // already-mapped lessons make no network call and must not re-toast.
+        const createdCount = result.createdIds.size
+        if (createdCount > 0) {
+          showToast('success', `Auto-synced ${createdCount} lesson${createdCount === 1 ? '' : 's'} to Google Calendar`)
         }
         setSyncCompleteAt(Date.now())
       } catch (e: any) {
@@ -557,9 +559,9 @@ function AppInner() {
 
   async function handleManualSync() {
     try {
-      const synced = await sync.syncNow(bookings.userClasses)
-      if (synced?.size) {
-        bookings.setSyncedLessonIds(prev => new Set([...prev, ...synced]))
+      const result = await sync.syncNow(bookings.userClasses)
+      if (result.syncedIds.size) {
+        bookings.setSyncedLessonIds(prev => new Set([...prev, ...result.syncedIds]))
       }
       setSyncCompleteAt(Date.now())
     } catch (e: any) {

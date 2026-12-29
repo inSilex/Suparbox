@@ -354,9 +354,9 @@ export function useSync() {
       }
 
       console.log('[sync] syncNow lessons:', lessons.map(l => ({ id: l.id, date: l.date, time: l.time, past: l.past })))
-      const syncedIds = await reconcileCalendar(lessons, currentToken, calendarId, forceSyncIds)
+      const result = await reconcileCalendar(lessons, currentToken, calendarId, forceSyncIds)
       setSyncStatus('connected')
-      return syncedIds
+      return result
     } catch (e: any) {
       console.error('[sync] syncNow error:', e)
       const isAuthError = e?.response?.error?.code === 401 || e?.response?.error?.errors?.[0]?.reason === 'authError' || e?.code === 401 || e?.message?.includes('401')
@@ -374,9 +374,9 @@ export function useSync() {
             retryCalendarId = await createCalendar(googleClient)
           }
 
-          const syncedIds = await reconcileCalendar(lessons, currentToken, retryCalendarId, forceSyncIds)
+          const result = await reconcileCalendar(lessons, currentToken, retryCalendarId, forceSyncIds)
           setSyncStatus('connected')
-          return syncedIds
+          return result
         } catch (refreshErr: any) {
           console.error('[sync] token refresh also failed:', refreshErr)
           await deleteGoogleToken(GOOGLE_ACCESS_TOKEN_KEY)

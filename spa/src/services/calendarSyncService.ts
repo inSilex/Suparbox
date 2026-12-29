@@ -2,14 +2,22 @@ import { createCalendarEvent, saveLessonMapping, deleteLessonMapping, getAllLess
 import type { ArboxLesson } from '../api/arbox'
 import { getCancelledLessons, getUnsyncedLessons, unmarkLessonUnsynced, cleanupExpiredData } from './syncStorage'
 
+export interface CalendarReconcileResult {
+  /** Every future lesson that is synced — already mapped OR newly created. */
+  syncedIds: Set<number>
+  /** Lessons that got a NEW Google Calendar event created in THIS run. */
+  createdIds: Set<number>
+}
+
 export async function reconcileCalendar(
   lessons: ArboxLesson[],
   accessToken: string,
   calendarId: string,
   forceSyncIds?: Set<number>
-): Promise<Set<number>> {
+): Promise<CalendarReconcileResult> {
   console.log('[sync] reconcileCalendar start:', { lessonCount: lessons.length })
   const synced = new Set<number>()
+  const created = new Set<number>()
   
   try {
     const currentMappings = await getAllLessonMappings()
@@ -63,6 +71,7 @@ export async function reconcileCalendar(
         const newEventId = await createCalendarEvent(accessToken, calendarId, l as any)
         await saveLessonMapping(l.id, newEventId)
         synced.add(l.id)
+        created.add(l.id)
         console.log('[sync] inserted event:', newEventId)
       } catch (e: any) {
         const isAuthError = e?.code === 401 || e?.response?.error?.errors?.[0]?.reason === 'authError'
@@ -105,8 +114,8 @@ export async function reconcileCalendar(
     const isAuthError = e?.code === 401 || e?.response?.error?.errors?.[0]?.reason === 'authError'
     if (isAuthError) throw e
     console.error('[sync] reconcileCalendar error:', e)
-    return new Set()
+    return { syncedIds: new Set(), createdIds: new Set() }
   }
 
-  return synced
+  return { syncedIds: synced, createdIds: created }
 }
