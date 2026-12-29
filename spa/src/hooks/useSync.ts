@@ -29,7 +29,8 @@ export function isGoogleConfigured(): boolean {
 export function useSync() {
   const [googleToken, setGoogleToken] = useState<string | null>(null)
   const [arboxCalendarId, setArboxCalendarId] = useState<string | null>(null)
-  const [syncOnLaunch, setSyncOnLaunch] = useState<boolean>(false)
+  // Auto-sync defaults to ON; only an explicit user opt-out (stored '0') disables it.
+  const [syncOnLaunch, setSyncOnLaunch] = useState<boolean>(true)
   const [syncBusy, setSyncBusy] = useState(false)
   const [syncStatus, setSyncStatus] = useState<'idle' | 'syncing' | 'error' | 'connected'>('idle')
   const [oauthError, setOauthError] = useState<string | null>(null)
@@ -59,7 +60,7 @@ export function useSync() {
         const calId = await getCalendarId()
         if (calId && !cancelled) setArboxCalendarId(calId)
 
-        let enabled = false
+        let enabled = true
         try {
           enabled = await getAutoSyncEnabled()
         } catch (e) {

@@ -414,7 +414,9 @@ export async function cleanupExpiredAttempts(lessons: ArboxLesson[]): Promise<vo
 }
 
 export async function getAutoSyncEnabled(): Promise<boolean> {
-  return dbOp(SYNC_CONFIG_STORE, 'readonly', s => s.get(AUTO_SYNC_ENABLED_KEY)).then(r => r === '1')
+  // Unset means "never configured": auto-sync defaults to ON. Only an
+  // explicit '0' (the user turned it off) keeps it disabled.
+  return dbOp(SYNC_CONFIG_STORE, 'readonly', s => s.get(AUTO_SYNC_ENABLED_KEY)).then(r => (r === undefined ? true : r === '1'))
 }
 
 export async function saveAutoSyncEnabled(enabled: boolean): Promise<void> {

@@ -293,7 +293,11 @@ describe('Google Calendar sync error surfacing', () => {
     // The user is brought to the Connections tab with the Google Calendar
     // card expanded, so the Connected state and controls are visible.
     expect(screen.getByRole('button', { name: 'Connections' })).toHaveAttribute('aria-current', 'page')
-    expect(await screen.findByRole('button', { name: 'Sync now' })).toBeInTheDocument()
+    // Auto-sync now defaults to ON: the launch-sync checkbox is checked, and
+    // the redundant manual "Sync now" button is hidden (it returns when the
+    // user turns auto-sync off).
+    expect(await screen.findByLabelText(/Sync on launch/i)).toBeChecked()
+    expect(screen.queryByRole('button', { name: 'Sync now' })).not.toBeInTheDocument()
   })
 
   it('disconnecting Google shows a success toast', async () => {
