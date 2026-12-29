@@ -256,6 +256,11 @@ describe('WeeklySchedulePage — interactions', () => {
 
     await userEvent.click(within(rowIn(g, 'Standby Class')).getByRole('button', { name: 'Pending' }))
 
+    // Leaving the waitlist goes through a confirmation dialog first.
+    await screen.findByText('Leave waitlist?')
+    expect(fake.leaveStandby).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('button', { name: 'Leave' }))
+
     await waitFor(() => {
       expect(fake.leaveStandby).toHaveBeenCalledWith({ schedule_stand_by_id: 601004 })
     })

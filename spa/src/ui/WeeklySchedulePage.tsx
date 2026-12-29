@@ -276,6 +276,8 @@ export function WeeklySchedulePage(props: {
   // Leaving goes through a confirmation dialog — it's destructive and can
   // run up against the studio's cancellation window.
   const [leaveTarget, setLeaveTarget] = useState<ArboxLesson | null>(null)
+  // Leaving the waitlist gets the same confirmation as leaving a booking.
+  const [leaveStandbyTarget, setLeaveStandbyTarget] = useState<ArboxLesson | null>(null)
 
   async function handleUnsubscribe(l: ArboxLesson) {
     if (typeof l.user_booked !== 'number') return
@@ -357,7 +359,7 @@ export function WeeklySchedulePage(props: {
                   const regDisabled = !isRegistrationEnabled(l)
                   const isHighlighted = highlightedLessonIds.has(l.id)
                   return (
-                    <LessonCard key={`${l.id}-${l.time}-${l.date}`} lesson={l} isPast={past} booked={booked} onStandby={onStandby} standbyPos={standbyPos} busy={actionBusy[l.id]} boxLabel={boxLabel(l)} coachName={coachFullName(l)} bookingsLabel={bookingsLabel(l)} waitlistLabel={waitlistLabel(l)} hasFriends={!!(friends && friends.length > 0)} friendIds={friendIds} isRegistrationDisabled={regDisabled} isInAutoSignup={props.autoSignupSet?.has(l.id)} onToggleAutoSignup={() => props.onAutoSignupToggle?.(l)} onOpenInvite={() => setInviteLesson(l)} onShowAttendees={() => setAttendeesLesson(l)} onSubscribe={() => handleSubscribe(l)} onUnsubscribe={() => setLeaveTarget(l)} onJoinStandby={() => handleJoinStandby(l)} onLeaveStandby={() => handleLeaveStandby(l)} rootClassName={`${weeklyScheduleStyles.lessonRow} ${past ? weeklyScheduleStyles.lessonRowPast : ''} ${booked ? weeklyScheduleStyles.lessonRowBooked : ''} ${onStandby ? weeklyScheduleStyles.lessonRowStandby : ''} ${isHighlighted ? weeklyScheduleStyles.lessonHighlight : ''} ${regDisabled ? weeklyScheduleStyles.lessonRowDisabled : ''}`} />
+                    <LessonCard key={`${l.id}-${l.time}-${l.date}`} lesson={l} isPast={past} booked={booked} onStandby={onStandby} standbyPos={standbyPos} busy={actionBusy[l.id]} boxLabel={boxLabel(l)} coachName={coachFullName(l)} bookingsLabel={bookingsLabel(l)} waitlistLabel={waitlistLabel(l)} hasFriends={!!(friends && friends.length > 0)} friendIds={friendIds} isRegistrationDisabled={regDisabled} isInAutoSignup={props.autoSignupSet?.has(l.id)} onToggleAutoSignup={() => props.onAutoSignupToggle?.(l)} onOpenInvite={() => setInviteLesson(l)} onShowAttendees={() => setAttendeesLesson(l)} onSubscribe={() => handleSubscribe(l)} onUnsubscribe={() => setLeaveTarget(l)} onJoinStandby={() => handleJoinStandby(l)} onLeaveStandby={() => setLeaveStandbyTarget(l)} rootClassName={`${weeklyScheduleStyles.lessonRow} ${past ? weeklyScheduleStyles.lessonRowPast : ''} ${booked ? weeklyScheduleStyles.lessonRowBooked : ''} ${onStandby ? weeklyScheduleStyles.lessonRowStandby : ''} ${isHighlighted ? weeklyScheduleStyles.lessonHighlight : ''} ${regDisabled ? weeklyScheduleStyles.lessonRowDisabled : ''}`} />
                   )
                 })}
                 {!loading && dayLessons.length === 0 && (
@@ -428,7 +430,7 @@ export function WeeklySchedulePage(props: {
                             onSubscribe={() => handleSubscribe(l)}
                             onUnsubscribe={() => setLeaveTarget(l)}
                             onJoinStandby={() => handleJoinStandby(l)}
-                            onLeaveStandby={() => handleLeaveStandby(l)}
+                            onLeaveStandby={() => setLeaveStandbyTarget(l)}
                             busy={actionBusy[l.id]}
                             hasFriends={!!(friends && friends.length > 0)}
                             friendIds={friendIds}
@@ -473,6 +475,20 @@ export function WeeklySchedulePage(props: {
             handleUnsubscribe(l)
           }}
           onClose={() => setLeaveTarget(null)}
+        />
+      )}
+
+      {leaveStandbyTarget && (
+        <ConfirmDialog
+          title="Leave waitlist?"
+          body={<>Leave the waitlist for <strong>{boxLabel(leaveStandbyTarget)}</strong> on {formatLessonDateTime(leaveStandbyTarget.date, leaveStandbyTarget.time)}?</>}
+          confirmLabel="Leave"
+          onConfirm={() => {
+            const l = leaveStandbyTarget
+            setLeaveStandbyTarget(null)
+            handleLeaveStandby(l)
+          }}
+          onClose={() => setLeaveStandbyTarget(null)}
         />
       )}
 
