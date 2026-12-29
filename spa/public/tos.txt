@@ -1,10 +1,10 @@
 Terms of Service & Privacy Policy
 
-Last updated: May 19, 2026
+Last updated: December 29, 2026
 
-This application ("Suparbox") is provided as-is without any warranty or guarantee of functionality. By using this app you agree that the developers and contributors are not liable for any damages, data loss, scheduling conflicts, or other consequences arising from its use. Use at your own risk.
+This application ("Gymbyst") is provided as-is without any warranty or guarantee of functionality. By using this app you agree that the developers and contributors are not liable for any damages, data loss, scheduling conflicts, or other consequences arising from its use. Use at your own risk.
 
 Privacy: This app does not collect, store, or transmit any personal data beyond what is necessary to communicate with the Arbox platform API (authentication tokens and calendar sync data). No analytics, no tracking cookies, no third-party services. The only data handled are your Arbox login credentials and Google Calendar OAuth tokens, which are stored locally on your device using IndexedDB and localStorage.
 
-The only external communication beyond the Arbox API is with our Cloudflare Worker, which delivers Web Push notifications to wake the service worker for auto-signup and serves published Gymbst programming from supported gyms. The only data transmitted to this worker is an anonymous timestamp used solely to schedule the notification; the programming is fetched anonymously. No personal identifiers, credentials, or usage data are sent.
+The only external communication beyond the Arbox API is with our Cloudflare Worker, which delivers Web Push notifications to wake the service worker for auto-signup and serves published Gymbyst programming from supported gyms. The only data transmitted to this worker is an anonymous timestamp used solely to schedule the notification; the programming is fetched anonymously. No personal identifiers, credentials, or usage data are sent.
 
