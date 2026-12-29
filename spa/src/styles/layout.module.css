@@ -348,7 +348,10 @@
 
 .footer {
   display: flex;
+  flex-wrap: wrap; /* narrow displays: links flow onto a second line instead of clipping */
   justify-content: center;
+  align-items: center;
+  row-gap: 2px;
   padding: 8px 20px;
   border-top: 1px solid var(--border);
   margin-top: auto;
@@ -365,11 +368,6 @@
 .footer a:hover {
   opacity: 1;
   color: var(--accent);
-}
-
-.footer {
-  display: flex;
-  align-items: center;
 }
 
 .footerItem {
